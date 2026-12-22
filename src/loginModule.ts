@@ -55,7 +55,7 @@ const markup = `
   ${helpPopovers('login', `
     <p>This hex is here to show a working login: sign in, password recovery and a real session. Signing in unlocks the other hexes.</p>
     <p>Go ahead and try any username and password. Failed attempts are expected and harmless, you are not breaking into anyone's account. Stuck? <span class="forgot-hint">"Forgot username or password?" suggests users to try.</span></p>`, `
-    <p>Passwords are stored only as ASP.NET Core Identity hashes. An unknown username is still checked against a dummy hash, so a wrong user and a wrong password take the same time.</p>
+    <p>Sign-in checks passwords against ASP.NET Core Identity hashes. These demo accounts also keep theirs in plain text, only so that recovery can joke about it. A real app must never do that. An unknown username is still checked against a dummy hash, so a wrong user and a wrong password take the same time.</p>
     <p>A successful sign-in sets an HttpOnly, SameSite=Strict cookie, so the session survives a reload and is checked by GET /api/auth/me.</p>
     <p>Recovery ranks every username by Levenshtein edit distance to what you typed and suggests the closest three.</p>
     <p class="info-foot">Real users in PostgreSQL · real cookie session</p>`)}`;

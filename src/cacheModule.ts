@@ -58,9 +58,9 @@ const markup = `
     <div><span>DB QUERIES</span><b data-k="queries">0</b></div>
   </div>
   <div class="mod-status"><span class="status" role="status"></span><span class="status-short" aria-hidden="true"></span></div>
-  ${helpPopovers('cache', '<p>Shows how a cache takes load off a database. Send requests slowly and every answer comes from PostgreSQL. Send more than 4 per second, or a burst, and the API switches to an in-memory cache. Watch the latency and the DB query count.</p>', `
+  ${helpPopovers('cache', '<p>Shows how a cache takes load off a database. Send requests slowly and every answer comes from PostgreSQL. Send 4 or more per second, or a burst, and the API switches to an in-memory cache. Watch the latency and the DB query count.</p>', `
     <p>Every request runs a sales report in PostgreSQL: orders joined with products and categories, grouped and summed.</p>
-    <p>The API counts requests per second for your session. Above the threshold it serves the report through .NET HybridCache, in memory only, for 30 seconds, so only a cache miss touches the database.</p>
+    <p>The API counts requests per second for your session. From 4 per second it serves the report through .NET HybridCache, in memory only, for 30 seconds, so only a cache miss touches the database.</p>
     <p>At most 4 queries hit the database at once, and an idle session is dropped after 2 minutes.</p>
     <p class="info-foot">Real PostgreSQL queries · latency measured by the API</p>`)}`;
 
