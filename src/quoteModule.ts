@@ -1,4 +1,4 @@
-import { api, ApiError, helpButtons, helpPopovers } from './engine';
+import { api, failureText, helpButtons, helpPopovers } from './engine';
 
 const ROTATE_MS = 8000;
 const API_TIMEOUT_MS = 3000;
@@ -83,7 +83,7 @@ export const createQuoteModule = () => {
         return;
       }
 
-      setStatus(error instanceof ApiError && error.detail ? error.detail : '✕ API UNREACHABLE', true);
+      setStatus(failureText(error), true);
     }
 
     schedule();

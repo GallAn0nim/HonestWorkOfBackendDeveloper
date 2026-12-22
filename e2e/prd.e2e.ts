@@ -255,12 +255,22 @@ async function textProblems(page: Page) {
       for (let element: Element | null = start; element; element = element.parentElement) {
         const colour = channels(getComputedStyle(element).backgroundColor);
 
-        if (colour.length === 3 || colour[3] > 0) {
+        if (colour.length === 3 || colour[3] > 0.5) {
           return colour;
         }
       }
 
       return [0, 0, 0];
+    };
+
+    const scaleOf = (element: Element) => {
+      if (element instanceof SVGGraphicsElement) {
+        return element.getScreenCTM()!.a;
+      }
+
+      const block = element.closest<HTMLElement>('.mod, body')!;
+
+      return block.getBoundingClientRect().width / block.offsetWidth;
     };
 
     const problems: string[] = [];
@@ -278,8 +288,8 @@ async function textProblems(page: Page) {
       }
 
       const style = getComputedStyle(element);
-      const size = parseFloat(style.fontSize);
-      const text = luminance(channels(style.color));
+      const size = Math.round(parseFloat(style.fontSize) * scaleOf(element) * 10) / 10;
+      const text = luminance(channels(element instanceof SVGElement ? style.fill : style.color));
       const background = luminance(backgroundOf(element));
       const ratio = (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
 
@@ -769,47 +779,135 @@ test('Speed buttons change the playback speed between 0.25x and 8x', async ({ pa
   await expect(speed.getByRole('button', { name: 'Slower' })).toBeDisabled();
 });
 
-const modules = [
-  { name: 'Sorting Engine', hex: sortHex },
-  { name: 'Maze', hex: mazeHex },
-];
+const MODULE_NAMES = ['Sorting Engine', 'Maze', 'Adaptive Cache', 'Limited Edition Comics', '(In)Sanity Check', 'Observability', 'Login'];
 
-for (const { name, hex } of modules) {
-  for (const width of [1440, 390]) {
-    test(`open ${name} fits inside the hexagon at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto('/');
-      await inspect(page);
-      await hex(page).click();
-      await expect(page.locator('dialog.open-hex')).toBeVisible();
-      await expect.poll(() => page.locator('dialog.open-hex').evaluate((dialog) => {
-        const hexagon = dialog.querySelector('.hex.big')!.getBoundingClientRect();
-
-        const inside = (x: number, y: number) => {
-          const across = (x - hexagon.left) / hexagon.width;
-          const down = (y - hexagon.top) / hexagon.height;
-          const edge = 0.25 * Math.abs(1 - 2 * across);
-
-          return across >= 0 && across <= 1 && down >= edge && down <= 1 - edge;
-        };
-
-        const sticksOut = (element: Element) => {
-          const box = element.getBoundingClientRect();
-
-          if (!box.width || !box.height) {
-            return false;
-          }
-
-          return !(inside(box.left, box.top) && inside(box.right, box.top) && inside(box.left, box.bottom) && inside(box.right, box.bottom));
-        };
-
-        return [...dialog.querySelectorAll('.mod[data-open] > *, .mod[data-open] .mod-head > *')]
-          .filter(sticksOut)
-          .map((element) => element.className || element.tagName);
-      })).toEqual([]);
-    });
-  }
+async function openByKeyboard(page: Page, name: string) {
+  await page.locator(`.hex[aria-label="Open ${name}"]`).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('dialog.open-hex')).toBeVisible();
 }
+
+async function closeHex(page: Page) {
+  await page.locator('.close-hex').click();
+  await expect(page.locator('dialog .mod')).toHaveCount(0);
+}
+
+async function layoutProblems(page: Page) {
+  return page.locator('dialog.open-hex').evaluate((dialog) => {
+    const hexagon = dialog.querySelector('.hex.big')!;
+    const outline = hexagon.getBoundingClientRect();
+    const shoulder = matchMedia('(min-width: 1080px)').matches ? outline.height / 4 : 40;
+    const module = dialog.querySelector('.mod')!;
+    const box = module.getBoundingClientRect();
+    const problems: string[] = [];
+
+    const inside = (x: number, y: number) => {
+      const across = (x - outline.left) / outline.width;
+      const edge = shoulder * Math.abs(1 - 2 * across);
+
+      return across >= 0 && across <= 1 && y >= outline.top + edge && y <= outline.bottom - edge;
+    };
+
+    if (![box.left, box.right].every((x) => inside(x, box.top) && inside(x, box.bottom))) {
+      problems.push('sticks out of the hexagon');
+    }
+
+    const right = Math.max(...[...module.querySelectorAll(':scope > :not([popover]), .obs-tabs > *, .race-modes > *, .counters > *, .obs-panel > *')].map((element) => element.getBoundingClientRect().right));
+
+    if (right > box.right + 1) {
+      problems.push(`is cut off by ${right - box.right}px on the right`);
+    }
+
+    if (innerWidth >= 1440 && module.scrollHeight > module.clientHeight) {
+      problems.push('needs scrolling on a large screen');
+    }
+
+    return problems;
+  });
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 360, height: 740 }]) {
+  test.describe(`Every open hex at ${size.width}px`, () => {
+    test.use({ viewport: size });
+
+    for (const name of MODULE_NAMES) {
+      test(`${name} fits the hexagon and is readable`, async ({ page }) => {
+        await page.goto('/');
+        await inspect(page);
+        await page.locator(`.hex[aria-label="Open ${name}"]`).focus();
+        await page.waitForTimeout(400);
+        expect(await textProblems(page)).toEqual([]);
+        await page.keyboard.press('Enter');
+        await expect(page.locator('dialog.open-hex')).toBeVisible();
+        const tabs = await page.locator('dialog :is(.obs-tabs, .maze-tabs, .race-modes) button').all();
+
+        for (const tab of tabs.length ? tabs : [page.locator('dialog .mod-head')]) {
+          await tab.click();
+          await expect.poll(() => layoutProblems(page)).toEqual([]);
+          expect(await textProblems(page)).toEqual([]);
+        }
+      });
+    }
+  });
+}
+
+test('Enter and Space open the help of every hex', async ({ page }) => {
+  await page.goto('/');
+  await inspect(page);
+
+  for (const name of MODULE_NAMES) {
+    await openByKeyboard(page, name);
+
+    for (const key of ['Enter', 'Space']) {
+      await page.locator('dialog .info-btn').focus();
+      await page.keyboard.press(key);
+      await expect(page.locator('dialog .info:popover-open')).toHaveCount(1);
+      await page.locator('dialog .info:popover-open .round').click();
+      await expect(page.locator('dialog .info:popover-open')).toHaveCount(0);
+    }
+
+    await closeHex(page);
+  }
+});
+
+test('A rate limit is named as a rate limit in every hex behind the login', async ({ page }) => {
+  await page.goto('/');
+  await page.route(/\/api\/(sort|maze|race|cache|quotes|observability)/, (route) => route.fulfill({ status: 429 }));
+  await inspect(page);
+
+  for (const name of MODULE_NAMES.filter((candidate) => candidate !== 'Login')) {
+    await openByKeyboard(page, name);
+
+    if (name === 'Limited Edition Comics') {
+      await page.getByRole('button', { name: 'Race ×20' }).click();
+    }
+
+    await expect(page.locator('dialog .status')).toHaveText('✕ TOO MANY REQUESTS: WAIT A MINUTE');
+    await expect(page.locator('dialog .status')).toBeVisible();
+    await closeHex(page);
+  }
+});
+
+test('An unreachable API does not count as a failed sign-in', async ({ page }) => {
+  await page.request.post('/api/auth/logout');
+  await page.route('**/api/auth/login', (route) => route.abort());
+  await page.goto('/');
+  await inspect(page);
+  await openByKeyboard(page, 'Login');
+  const form = page.locator('dialog .login-form');
+  await form.getByLabel('Username').fill('Test');
+  await form.locator('input[name=password]').fill('test');
+
+  for (let attempt = 1; attempt <= 8; attempt++) {
+    const failed = page.waitForEvent('requestfailed');
+    await form.getByRole('button', { name: 'Sign in' }).click();
+    await failed;
+    await expect(page.locator('dialog .mod-login .status')).toHaveText('✕ API UNREACHABLE');
+  }
+
+  await expect(form).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Forgot username or password?' })).not.toHaveClass(/nudge/);
+});
 
 test.describe('Light bulb', () => {
   test('stays hidden until Ctrl+Alt+Shift+O', async ({ page }) => {

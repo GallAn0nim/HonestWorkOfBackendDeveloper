@@ -1,4 +1,4 @@
-import { api, createSpeed, speedControl } from './engine';
+import { api, createSpeed, failureText, speedControl } from './engine';
 import { checkRace, fromApi, replay, SIZE, SOLVERS, toRacer, wallPath, type Maze, type Racer, type Solver } from './maze';
 
 const RACER_COUNT = 5;
@@ -108,7 +108,7 @@ export function createMazeRace() {
       }
 
       console.error(error);
-      setStatus(error instanceof TypeError || error instanceof DOMException ? '✕ API UNREACHABLE' : '✕ ERROR', 'failed');
+      setStatus(failureText(error), 'failed');
       return;
     }
 

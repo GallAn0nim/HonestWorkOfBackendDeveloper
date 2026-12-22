@@ -1,4 +1,4 @@
-import { api, ApiError, helpButtons, helpPopovers } from './engine';
+import { api, failureText, helpButtons, helpPopovers } from './engine';
 
 const API_TIMEOUT_MS = 7000;
 const AUTO_SEND_MS = 1000;
@@ -33,12 +33,12 @@ const markup = `
     ${helpButtons('cache', 'Adaptive Cache')}
   </div>
   <div class="mod-title"><span class="alg open-only">PostgreSQL → In-Memory</span></div>
-  <svg class="cache-flow" viewBox="0 0 320 140" role="img" aria-label="Requests flow from a source to PostgreSQL or to the in-memory cache">
+  <svg class="cache-flow" viewBox="-12 0 332 140" role="img" aria-label="Requests flow from a source to PostgreSQL or to the in-memory cache">
     <path class="line line-source" d="${SOURCE_LINE}"/>
     <path class="line line-postgresql" d="${POSTGRESQL_LINE}"/>
     <path class="line line-cache" d="${CACHE_LINE}"/>
     <line class="threshold-stem" x1="150" y1="30" x2="150" y2="66"/>
-    <g class="threshold"><rect x="108" y="10" width="84" height="20" rx="4"/><text x="150" y="23.5" text-anchor="middle">SWITCH @ 4 RPS</text></g>
+    <g class="threshold"><rect x="94" y="10" width="112" height="20" rx="4"/><text x="150" y="23.5" text-anchor="middle">SWITCH @ 4 RPS</text></g>
     <circle class="junction" cx="150" cy="70" r="4"/>
     <g class="send" data-a="send" role="button" tabindex="0" aria-label="Send request"><circle cx="22" cy="70" r="18"/><text x="22" y="46" text-anchor="middle" class="tag">SEND</text></g>
     <g class="database"><ellipse cx="260" cy="22" rx="16" ry="6"/><path d="M244 22v20c0 3.3 7.2 6 16 6s16-2.7 16-6V22M244 32c0 3.3 7.2 6 16 6s16-2.7 16-6"/><text x="260" y="62" text-anchor="middle" class="tag">POSTGRESQL</text></g>
@@ -58,9 +58,9 @@ const markup = `
     <div><span>DB QUERIES</span><b data-k="queries">0</b></div>
   </div>
   <div class="mod-status"><span class="status" role="status"></span><span class="status-short" aria-hidden="true"></span></div>
-  ${helpPopovers('cache', '<p>Shows how a cache takes load off a database. Send requests slowly and every answer comes from PostgreSQL. Send more than 4 per second, or a burst, and the API switches to an in-memory cache. Watch the latency and the DB query count.</p>', `
+  ${helpPopovers('cache', '<p>Shows how a cache takes load off a database. Send requests slowly and every answer comes from PostgreSQL. Send 4 or more per second, or a burst, and the API switches to an in-memory cache. Watch the latency and the DB query count.</p>', `
     <p>Every request runs a sales report in PostgreSQL: orders joined with products and categories, grouped and summed.</p>
-    <p>The API counts requests per second for your session. Above the threshold it serves the report through .NET HybridCache, in memory only, for 30 seconds, so only a cache miss touches the database.</p>
+    <p>The API counts requests per second for your session. From 4 per second it serves the report through .NET HybridCache, in memory only, for 30 seconds, so only a cache miss touches the database.</p>
     <p>At most 4 queries hit the database at once, and an idle session is dropped after 2 minutes.</p>
     <p class="info-foot">Real PostgreSQL queries · latency measured by the API</p>`)}`;
 
@@ -91,7 +91,7 @@ export const createCacheModule = () => {
 
   function setStatus(text: string, failed = false) {
     status.textContent = text;
-    statusShort.textContent = text;
+    statusShort.textContent = failed ? '✕ FAILED' : text;
 
     if (failed) {
       element.dataset.result = 'failed';
@@ -138,7 +138,7 @@ export const createCacheModule = () => {
   }
 
   function fail(error: unknown) {
-    setStatus(error instanceof ApiError && error.detail ? error.detail : '✕ API UNREACHABLE', true);
+    setStatus(failureText(error), true);
   }
 
   function hop(particle: SVGCircleElement, line: SVGPathElement) {
@@ -231,6 +231,7 @@ export const createCacheModule = () => {
       return;
     }
 
+    event.preventDefault();
     event.stopPropagation();
     actions[action]();
   }
@@ -240,7 +241,6 @@ export const createCacheModule = () => {
     const { key } = event as KeyboardEvent;
 
     if (key === 'Enter' || key === ' ') {
-      event.preventDefault();
       runAction(event);
     }
   });

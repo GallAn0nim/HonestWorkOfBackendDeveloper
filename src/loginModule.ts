@@ -1,4 +1,4 @@
-import { api, ApiError, helpButtons, helpPopovers } from './engine';
+import { api, ApiError, failureText, helpButtons, helpPopovers } from './engine';
 
 const API_TIMEOUT_MS = 2000;
 const NUDGE_FROM_FAILURE = 3;
@@ -55,7 +55,7 @@ const markup = `
   ${helpPopovers('login', `
     <p>This hex is here to show a working login: sign in, password recovery and a real session. Signing in unlocks the other hexes.</p>
     <p>Go ahead and try any username and password. Failed attempts are expected and harmless, you are not breaking into anyone's account. Stuck? <span class="forgot-hint">"Forgot username or password?" suggests users to try.</span></p>`, `
-    <p>Passwords are stored only as ASP.NET Core Identity hashes. An unknown username is still checked against a dummy hash, so a wrong user and a wrong password take the same time.</p>
+    <p>Sign-in checks passwords against ASP.NET Core Identity hashes. These demo accounts also keep theirs in plain text, only so that recovery can joke about it. A real app must never do that. An unknown username is still checked against a dummy hash, so a wrong user and a wrong password take the same time.</p>
     <p>A successful sign-in sets an HttpOnly, SameSite=Strict cookie, so the session survives a reload and is checked by GET /api/auth/me.</p>
     <p>Recovery ranks every username by Levenshtein edit distance to what you typed and suggests the closest three.</p>
     <p class="info-foot">Real users in PostgreSQL · real cookie session</p>`)}`;
@@ -150,14 +150,19 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
     reveal.setAttribute('aria-pressed', String(visible));
   }
 
-  async function post(form: HTMLFormElement, path: string, failure: string) {
+  async function post(form: HTMLFormElement, path: string, onRejected = () => {}) {
     setStatus('SENDING…', '');
     suggestions.replaceChildren();
 
     try {
       return await api(path, AbortSignal.timeout(API_TIMEOUT_MS), Object.fromEntries(new FormData(form)));
     } catch (error) {
-      setStatus(error instanceof ApiError && error.detail ? error.detail : failure, 'failed');
+      setStatus(failureText(error), 'failed');
+
+      if (error instanceof ApiError && error.status === 400) {
+        onRejected();
+      }
+
       return null;
     }
   }
@@ -186,7 +191,7 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
       showProfile(await api('/api/auth/me', AbortSignal.timeout(API_TIMEOUT_MS)));
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 401)) {
-        setStatus('✕ API UNREACHABLE', 'failed');
+        setStatus(failureText(error), 'failed');
       }
     }
   }
@@ -207,10 +212,9 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
-    const response = await post(loginForm, '/api/auth/login', '✕ SIGN IN FAILED');
+    const response = await post(loginForm, '/api/auth/login', countFailure);
 
     if (!response) {
-      countFailure();
       return;
     }
 
@@ -219,7 +223,7 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
   });
   recoverForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const response = await post(recoverForm, '/api/auth/recover', '✕ REQUEST FAILED');
+    const response = await post(recoverForm, '/api/auth/recover');
 
     if (!response) {
       return;

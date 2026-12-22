@@ -3,7 +3,7 @@
 **A portfolio you can't fake.** Backend work is invisible: no one sees a race condition you
 prevented or a query you cached. This page makes it visible.
 
-At first glance it is a plain personal page: a name and three links. Pick up the magnifier and the
+At first glance it is a plain personal page: a name and four links. Pick up the magnifier and the
 lens reveals a honeycomb of live backend experiments. Each hex is a real .NET 11 API talking to a
 real PostgreSQL database. Nothing is mocked, nothing is a pre-recorded animation.
 
@@ -11,13 +11,13 @@ real PostgreSQL database. Nothing is mocked, nothing is a pre-recorded animation
 
 **Sorting Engine.** Eleven algorithms, from Quick, Merge and Heap Sort to Bogo, Bozo and Purge Sort
 ("extremely fast at the minor expense of deleting data"). The API sorts; the page replays every step
-and checks the result itself. When Purge Sort "wins", the contract check says so.
+and checks the result itself. When Purge Sort "wins", the page also says that values were lost.
 
 **Maze.** The API builds a maze with randomized Prim, then solves it with A\*, Dijkstra, BFS, DFS,
 Greedy Best-First, Bidirectional BFS, Trémaux, a Wall Hugger and a Drunk Mouse. Or race five
 solvers against each other and bet on the winner.
 
-**Cache.** Every request runs a real sales report in PostgreSQL. Send more than 4 requests a second
+**Cache.** Every request runs a real sales report in PostgreSQL. Send 4 or more requests a second
 and the API switches to .NET HybridCache on the fly. Watch latency drop and DB queries stop.
 
 **Race condition.** 20 customers try to buy the last copy of a comic at the same instant. Run it
@@ -45,7 +45,7 @@ hexes.
 
 - **All algorithms run on the backend.** The C# API generates, solves and records every step. The
   TypeScript front end only replays and validates, so the page proves the API's answer is right.
-- **Vanilla TypeScript and Vite.** No framework. The page is three links and one widget.
+- **Vanilla TypeScript and Vite.** No framework. The page is four links and one widget.
 - **Production habits in a side project.** Per-IP rate limits, HTTPS and HSTS outside Development,
   forwarded-header handling behind a proxy, EF Core migrations and Docker Compose.
 - **Tested at every layer.** xUnit for algorithms and endpoints, Vitest for validation, Playwright
@@ -79,7 +79,7 @@ The API sorts 12 random values and records every compare and swap. The page repl
 - **Shell Sort** is Insertion Sort with big jumps first, then smaller ones.
 - **Cycle Sort** writes each value straight to its final place. Fewest writes possible.
 - **Bogo Sort** shuffles until sorted. **Bozo Sort** swaps two random values until sorted. Both are jokes, with factorial time.
-- **Purge Sort** deletes every value smaller than the last one kept. O(n) and "sorted", but data is gone. That is why the page checks the result: sorted is not enough, nothing may be lost.
+- **Purge Sort** deletes every value smaller than the last one kept. O(n) and "sorted", but data is gone. The page checks both separately: the run ends as `VALID SORT` with `VALUES PRESERVED: NO`.
 
 ### Maze
 
@@ -99,7 +99,7 @@ The API sorts 12 random values and records every compare and swap. The page repl
 ### Cache
 
 - Each request runs a heavy sales report in PostgreSQL (orders joined with products and categories, grouped and summed).
-- Above 4 requests a second, the API serves the report from memory with .NET HybridCache for 30 seconds. Only a cache miss touches the database.
+- From 4 requests a second, the API serves the report from memory with .NET HybridCache for 30 seconds. Only a cache miss touches the database.
 - Watch latency fall and the DB query counter stop. This is the cache-aside pattern: check the cache, on a miss ask the database and store the answer.
 - At most 4 queries hit the database at once, so a burst can't overload it.
 
@@ -113,7 +113,8 @@ The problem: 20 people buy the last copy at the same moment.
 
 ### Login
 
-- Passwords are stored as salted hashes (ASP.NET Core Identity), never as plain text.
+- Sign-in checks passwords against salted hashes (ASP.NET Core Identity).
+- The demo accounts also keep their password in plain text, so that recovery can give it away as a joke. A real app must never do this.
 - An unknown username is still checked against a dummy hash. A wrong user and a wrong password take the same time, so timing doesn't reveal which usernames exist.
 - The session is an HttpOnly, SameSite=Strict cookie. JavaScript can't read it, and other sites can't send it.
 - Recovery suggests the closest usernames by Levenshtein distance: the fewest letter edits that turn one word into another.

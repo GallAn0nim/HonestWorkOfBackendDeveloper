@@ -1,4 +1,4 @@
-import { api, ApiError, helpButtons, helpPopovers } from './engine';
+import { api, failureText, helpButtons, helpPopovers } from './engine';
 
 type Mode = 'unsafe' | 'atomic' | 'queue';
 
@@ -71,23 +71,23 @@ const markup = `
     <button type="button" data-mode="atomic" aria-pressed="false">${icons.atomic}ATOMIC</button>
     <button type="button" data-mode="queue" aria-pressed="false">${icons.queue}QUEUE</button>
   </div>
-  <svg class="race-flow" viewBox="0 0 320 100" role="img" aria-label="${CUSTOMERS} customers race for ${COMICS} limited edition comic">
+  <svg class="race-flow" viewBox="-8 0 330 100" role="img" aria-label="${CUSTOMERS} customers race for ${COMICS} limited edition comic">
     <defs><marker id="race-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 6 3 0 6Z"/></marker></defs>
     <g class="clients">${clients}</g>
     <text x="34" y="86" text-anchor="middle">${CUSTOMERS} CLIENTS</text>
     <g class="stage stage-unsafe">
       ${fan(118)}
       ${routes(fanRoute('118 52'))}
-      <rect class="box" x="118" y="40" width="84" height="24" rx="4"/>
+      <rect class="box" x="112" y="40" width="96" height="24" rx="4"/>
       <text class="box-label" x="160" y="55" text-anchor="middle">READ → WRITE</text>
-      <path class="flow out" d="M202 52 H254" marker-end="url(#race-arrow)"/>
+      <path class="flow out" d="M208 52 H254" marker-end="url(#race-arrow)"/>
     </g>
     <g class="stage stage-atomic">
       ${fan(110)}
       ${routes(fanRoute('110 52 H126'))}
       <path class="flow" d="M110 52 H126"/>
-      <rect class="tag-box" x="118" y="12" width="84" height="14" rx="3"/>
-      <text x="160" y="22" text-anchor="middle">CHECK + UPDATE</text>
+      <rect class="tag-box" x="104" y="8" width="112" height="18" rx="3"/>
+      <text x="160" y="21" text-anchor="middle">CHECK + UPDATE</text>
       <rect class="box" x="126" y="32" width="68" height="40" rx="4"/>
       <g class="icon"><ellipse cx="160" cy="42" rx="7" ry="2.5"/><path d="M153 42v10c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V42M153 47c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></g>
       <text class="box-label" x="160" y="66" text-anchor="middle">ATOMIC</text>
@@ -108,8 +108,7 @@ const markup = `
     <rect class="cover" x="270" y="32" width="30" height="40" rx="2"/>
     <path class="spine" d="M275 32 V72"/>
     <text class="comic-count" x="287.5" y="56" text-anchor="middle">${COMICS}</text>
-    <text x="285" y="82" text-anchor="middle">LIMITED EDITION</text>
-    <text x="285" y="92" text-anchor="middle">COMICS</text>
+    <text x="285" y="86" text-anchor="middle">COMICS</text>
     <g class="particles"></g>
   </svg>
   <div class="counters open-only">
@@ -333,7 +332,7 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
     } catch (error) {
       if (current === run) {
         setState('idle');
-        setStatus(error instanceof ApiError && error.detail ? error.detail : '✕ API UNREACHABLE', '✕ FAILED', '', true);
+        setStatus(failureText(error), '✕ FAILED', '', true);
       }
     }
   }

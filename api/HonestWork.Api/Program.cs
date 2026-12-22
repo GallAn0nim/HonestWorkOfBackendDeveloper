@@ -33,7 +33,15 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 builder.Services.AddApiRateLimiting(builder.Configuration);
-builder.Services.Configure<ForwardedHeadersOptions>(options => options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+    foreach (var network in builder.Configuration.GetSection("TrustedProxyNetworks").Get<string[]>() ?? [])
+    {
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+    }
+});
 builder.Services.Configure<SortingOptions>(builder.Configuration.GetSection(SortingOptions.Section));
 builder.Services.Configure<MazeOptions>(builder.Configuration.GetSection(MazeOptions.Section));
 builder.Services.Configure<CvOptions>(builder.Configuration.GetSection(CvOptions.Section));

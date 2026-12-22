@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using HonestWork.Api.Features.Auth;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -59,9 +61,52 @@ public class SecurityTests(SignedInFactory factory) : IClassFixture<SignedInFact
         await open.CancelAsync();
     }
 
+    [Theory]
+    [InlineData("172.16.0.0/12", HttpStatusCode.OK)]
+    [InlineData("10.0.0.0/8", HttpStatusCode.TooManyRequests)]
+    public async Task Visitors_get_their_own_limit_only_behind_a_trusted_proxy(string trustedNetwork, HttpStatusCode expected)
+    {
+        var client = factory.WithWebHostBuilder(builder => builder
+            .UseSetting("RateLimiting:General:PermitLimit", "1")
+            .UseSetting("TrustedProxyNetworks:0", trustedNetwork)
+            .ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(new ProxyAddress("172.18.0.4")))).CreateClient();
+
+        await GetAs(client, "203.0.113.1");
+        var otherVisitor = await GetAs(client, "203.0.113.2");
+        var sameVisitor = await GetAs(client, "203.0.113.1");
+
+        Assert.Equal(expected, otherVisitor.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, sameVisitor.StatusCode);
+    }
+
+    static Task<HttpResponseMessage> GetAs(HttpClient client, string visitor)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/sort/algorithms");
+        request.Headers.Add("X-Forwarded-For", visitor);
+
+        return client.SendAsync(request);
+    }
+
     HttpClient WithSetting(string key, string value)
     {
         return factory.WithWebHostBuilder(builder => builder.UseSetting(key, value)).CreateClient();
+    }
+}
+
+public class ProxyAddress(string address) : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
+    {
+        return app =>
+        {
+            app.Use((context, proceed) =>
+            {
+                context.Connection.RemoteIpAddress = IPAddress.Parse(address);
+
+                return proceed(context);
+            });
+            next(app);
+        };
     }
 }
 

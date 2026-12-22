@@ -42,7 +42,6 @@ const ENDINGS = {
   failed: { text: '✕ CONTRACT FAILED', short: '✕ FAILED', result: 'failed' },
   budget: { text: 'STOPPED: budget', short: 'STOPPED', result: 'failed' },
   error: { text: '✕ ERROR', short: '✕ ERROR', result: 'failed' },
-  offline: { text: '✕ API UNREACHABLE', short: '✕ OFFLINE', result: 'failed' },
 } as const;
 type Ending = { text: string; short: string; result: string };
 
@@ -70,12 +69,43 @@ export class ApiError extends Error {
   }
 }
 
+class UnreachableError extends Error {}
+
+const UNREACHABLE = '✕ API UNREACHABLE';
+const GATEWAY_STATUSES = [502, 503, 504];
+
+export function failureText(error: unknown) {
+  if (error instanceof UnreachableError || error instanceof DOMException) {
+    return UNREACHABLE;
+  }
+
+  if (!(error instanceof ApiError)) {
+    return '✕ ERROR';
+  }
+
+  if (GATEWAY_STATUSES.includes(error.status)) {
+    return UNREACHABLE;
+  }
+
+  if (error.status === 401) {
+    return '✕ SIGNED OUT: SIGN IN AGAIN';
+  }
+
+  if (error.status === 429) {
+    return '✕ TOO MANY REQUESTS: WAIT A MINUTE';
+  }
+
+  return error.detail ?? `✕ API ERROR ${error.status}`;
+}
+
 export async function api(path: string, signal: AbortSignal, body?: unknown): Promise<any> {
   const response = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
+  }).catch((error: unknown) => {
+    throw new UnreachableError('API unreachable', { cause: error });
   });
 
   if (!response.ok) {
@@ -91,8 +121,13 @@ export async function api(path: string, signal: AbortSignal, body?: unknown): Pr
 
 function loadSteps<Step>(run: Run<Step>) {
   return run.remote(AbortSignal.timeout(API_TIMEOUT_MS)).then(
-    (steps) => ({ steps, source: 'Ran on the .NET API.' }),
-    () => ({ steps: null, source: 'The .NET API is unreachable.' }),
+    (steps) => ({ steps, failure: '', source: 'Ran on the .NET API.' }),
+    (error: unknown) => {
+      console.error(error);
+      const failure = failureText(error);
+
+      return { steps: null, failure, source: failure === UNREACHABLE ? 'The .NET API is unreachable.' : 'The .NET API did not return a usable run.' };
+    },
   );
 }
 
@@ -222,7 +257,7 @@ export function createModule<Step>(spec: ModuleSpec<Step>) {
       put('.info-src', loaded.source);
 
       if (!loaded.steps) {
-        finish(ENDINGS.offline);
+        finish({ text: loaded.failure, short: '✕ FAILED', result: 'failed' });
       }
     });
 
