@@ -18,7 +18,8 @@ services:
       # Development runs migrations on start and skips the HTTPS redirect (no TLS in this local setup)
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__HonestWork: Host=db;Database=honestwork;Username=honestwork;Password=honestwork
-      # nginx reaches the API over a Docker network; without this every visitor shares one rate limit
+      # nginx reaches the API over a Docker network; without this every visitor shares one rate limit.
+      # Docker Desktop hides visitor addresses from nginx, so there they still share it.
       TrustedProxyNetworks__0: 172.16.0.0/12
       TrustedProxyNetworks__1: 192.168.0.0/16
     volumes:

@@ -69,11 +69,13 @@ export class ApiError extends Error {
   }
 }
 
+class UnreachableError extends Error {}
+
 const UNREACHABLE = '✕ API UNREACHABLE';
 const GATEWAY_STATUSES = [502, 503, 504];
 
 export function failureText(error: unknown) {
-  if (error instanceof TypeError || error instanceof DOMException) {
+  if (error instanceof UnreachableError || error instanceof DOMException) {
     return UNREACHABLE;
   }
 
@@ -102,6 +104,8 @@ export async function api(path: string, signal: AbortSignal, body?: unknown): Pr
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
+  }).catch((error: unknown) => {
+    throw new UnreachableError('API unreachable', { cause: error });
   });
 
   if (!response.ok) {

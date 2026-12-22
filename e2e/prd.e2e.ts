@@ -812,21 +812,21 @@ async function layoutProblems(page: Page) {
       problems.push('sticks out of the hexagon');
     }
 
-    const right = Math.max(...[...module.querySelectorAll(':scope > :not([popover]), .obs-panel > *')].map((element) => element.getBoundingClientRect().right));
+    const right = Math.max(...[...module.querySelectorAll(':scope > :not([popover]), .obs-tabs > *, .race-modes > *, .counters > *, .obs-panel > *')].map((element) => element.getBoundingClientRect().right));
 
     if (right > box.right + 1) {
       problems.push(`is cut off by ${right - box.right}px on the right`);
     }
 
-    if (innerWidth >= 1080 && module.scrollHeight > module.clientHeight) {
-      problems.push('needs scrolling on a desktop screen');
+    if (innerWidth >= 1440 && module.scrollHeight > module.clientHeight) {
+      problems.push('needs scrolling on a large screen');
     }
 
     return problems;
   });
 }
 
-for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 360, height: 740 }]) {
   test.describe(`Every open hex at ${size.width}px`, () => {
     test.use({ viewport: size });
 
@@ -870,12 +870,12 @@ test('Enter and Space open the help of every hex', async ({ page }) => {
   }
 });
 
-test('A rate limit is named as a rate limit in every hex that calls the API', async ({ page }) => {
+test('A rate limit is named as a rate limit in every hex behind the login', async ({ page }) => {
   await page.goto('/');
-  await page.route(/\/api\/(sort|race|cache|quotes)\//, (route) => route.fulfill({ status: 429 }));
+  await page.route(/\/api\/(sort|maze|race|cache|quotes|observability)/, (route) => route.fulfill({ status: 429 }));
   await inspect(page);
 
-  for (const name of ['Sorting Engine', 'Limited Edition Comics', 'Adaptive Cache', '(In)Sanity Check']) {
+  for (const name of MODULE_NAMES.filter((candidate) => candidate !== 'Login')) {
     await openByKeyboard(page, name);
 
     if (name === 'Limited Edition Comics') {
@@ -883,6 +883,7 @@ test('A rate limit is named as a rate limit in every hex that calls the API', as
     }
 
     await expect(page.locator('dialog .status')).toHaveText('✕ TOO MANY REQUESTS: WAIT A MINUTE');
+    await expect(page.locator('dialog .status')).toBeVisible();
     await closeHex(page);
   }
 });

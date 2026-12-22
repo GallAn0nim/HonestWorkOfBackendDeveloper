@@ -21,7 +21,6 @@ const markup = `
     ${helpButtons('obs', 'Observability')}
   </div>
   <div class="mod-title"><span class="alg">Observability</span></div>
-  <p class="race-subtitle open-only">Application logs, metrics and queue traces in real time.</p>
   <div class="obs-tiles cell-only" aria-hidden="true">${views.map((view) => `<span data-tile="${view.id}">${view.icon}${view.label}</span>`).join('')}</div>
   <div class="bars obs-histogram cell-only" aria-hidden="true">${'<span></span>'.repeat(HISTOGRAM_BARS)}</div>
   <div class="obs-tabs open-only" role="group" aria-label="View">

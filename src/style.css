@@ -236,6 +236,7 @@ button.round { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-s
 [data-result=valid] .bars span { background: #8fbf8a; }
 @media (prefers-reduced-motion: reduce) { .bars span { transition: none; } }
 .status { font-size: 12px; letter-spacing: 1px; color: var(--accent); }
+.mod:not([data-open]) .status { max-width: calc(var(--hw) * 0.7); text-align: center; }
 [data-result=failed] .status { color: var(--fail); }
 
 [data-mode=phone] .mod:not([data-open]) :is(.mod-head, .mod-title) { display: none; }
@@ -248,7 +249,8 @@ button.round { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-s
   max-height: max(96% - var(--open-share) / 2, 96% - var(--open-width) * 520 / 900);
   align-items: stretch;
   gap: 10px;
-  overflow: hidden auto;
+  overflow: auto;
+  container-type: inline-size;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #2c3a30 transparent;
@@ -368,6 +370,9 @@ button.round { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-s
   .race-maze { grid-row: auto; }
   .mod-maze .mod-actions { display: grid; grid-template-columns: repeat(2, max-content); }
 }
+@media (max-height: 800px) { .mod[data-open] .maze { width: 150px; } }
+@media (max-width: 1079px) and (max-height: 800px) { .mod[data-open] .maze { width: min(100%, 230px); } }
+@container (max-width: 442px) { .mod-maze .counters * { letter-spacing: 0; } }
 
 .lock { color: #8a9a8e; }
 .auth { display: flex; flex-direction: column; }
@@ -416,7 +421,10 @@ button.round { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-s
 .cache-flow { width: calc(var(--hw) * 0.62); overflow: visible; }
 :is(.cache-flow, .race-flow) text { font-family: inherit; font-size: 9px; fill: #a9b5ac; }
 .mod:not([data-open]) :is(.cache-flow, .race-flow) text { display: none; }
-@media (max-width: 1079px) { :is(.cache-flow, .race-flow) text { font-size: 12.8px; } }
+.mod[data-open] :is(.cache-flow, .race-flow) { min-width: 294px; }
+@container (max-width: 442px) { :is(.cache-flow, .race-flow) text { font-size: 10.8px; } }
+@container (max-width: 369px) { :is(.cache-flow, .race-flow) text { font-size: 12.2px; } }
+@container (max-width: 327px) { :is(.cache-flow, .race-flow) text { font-size: 13.6px; } }
 .cache-flow .line { fill: none; stroke: #3d433f; stroke-width: 1.4; transition: stroke 400ms, filter 400ms; }
 .cache-flow[data-started] .line-source,
 .cache-flow[data-source=postgresql] .line-postgresql,
@@ -461,7 +469,7 @@ button.round { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-s
 .race-flow .icon { fill: none; stroke: #8a9a8e; stroke-width: 1.1; }
 .race-flow .box-label { fill: #d0d0d0; }
 .race-flow .spine { stroke: #5a625c; stroke-width: 1.2; }
-.race-flow .comic-count { font-size: 13px; fill: var(--text); }
+.race-flow .comic-count { font-size: 14px; fill: var(--text); }
 .race-flow .client { fill: #8a9a8e; transition: fill 300ms; }
 .race-flow .client.won { fill: var(--accent); }
 .race-flow .client.lost { fill: #3d433f; }
@@ -512,8 +520,10 @@ button.round { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-s
 
 .mod-obs[data-open] { --open-width: 640px; --open-share: 80%; height: 100%; }
 .mod-obs[data-open] > .obs-panel { flex: 1; }
-.mod-obs[data-open] :is(.mod-title, .race-subtitle) { display: none; }
+.mod-obs[data-open] .mod-title { display: none; }
+.mod-obs[data-open][data-result=failed] .mod-status { display: flex; }
 .obs-tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
+@container (max-width: 327px) { .obs-tabs button { padding: 0 6px; letter-spacing: 0; } }
 .obs-panel { display: flex; flex-direction: column; gap: 10px; min-height: 0; box-sizing: border-box; padding: 12px; border: 1px solid #2c3a30; border-radius: 8px; }
 .obs-panel h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .obs-panel p { margin: 2px 0 0; font-size: 12px; color: #a9b5ac; }

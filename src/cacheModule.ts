@@ -91,7 +91,7 @@ export const createCacheModule = () => {
 
   function setStatus(text: string, failed = false) {
     status.textContent = text;
-    statusShort.textContent = text;
+    statusShort.textContent = failed ? '✕ FAILED' : text;
 
     if (failed) {
       element.dataset.result = 'failed';

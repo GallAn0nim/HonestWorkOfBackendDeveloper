@@ -78,6 +78,13 @@ public class MazeTests
         Assert.All(BraidedMazes, maze => Assert.True(Steps("astar", maze, "visit").Length <= Steps("dijkstra", maze, "visit").Length));
     }
 
+    [Fact]
+    public void A_star_visits_less_than_dijkstra_and_greedy_takes_detours()
+    {
+        Assert.True(BraidedMazes.Sum(maze => Steps("astar", maze, "visit").Length) < BraidedMazes.Sum(maze => Steps("dijkstra", maze, "visit").Length));
+        Assert.Contains(BraidedMazes, maze => Steps("greedy", maze, "path").Length > Steps("dijkstra", maze, "path").Length);
+    }
+
     [Theory]
     [InlineData("drunkmouse", 9000)]
     [InlineData("wallhugger", 3600)]
