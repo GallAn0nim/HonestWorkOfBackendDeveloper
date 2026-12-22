@@ -1,4 +1,4 @@
-import { api, ApiError, helpButtons, helpPopovers } from './engine';
+import { api, failureText, helpButtons, helpPopovers } from './engine';
 
 type Mode = 'unsafe' | 'atomic' | 'queue';
 
@@ -333,7 +333,7 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
     } catch (error) {
       if (current === run) {
         setState('idle');
-        setStatus(error instanceof ApiError && error.detail ? error.detail : '✕ API UNREACHABLE', '✕ FAILED', '', true);
+        setStatus(failureText(error), '✕ FAILED', '', true);
       }
     }
   }

@@ -1,4 +1,4 @@
-import { api, ApiError, helpButtons, helpPopovers } from './engine';
+import { api, failureText, helpButtons, helpPopovers } from './engine';
 
 const API_TIMEOUT_MS = 7000;
 const AUTO_SEND_MS = 1000;
@@ -138,7 +138,7 @@ export const createCacheModule = () => {
   }
 
   function fail(error: unknown) {
-    setStatus(error instanceof ApiError && error.detail ? error.detail : '✕ API UNREACHABLE', true);
+    setStatus(failureText(error), true);
   }
 
   function hop(particle: SVGCircleElement, line: SVGPathElement) {
@@ -231,6 +231,7 @@ export const createCacheModule = () => {
       return;
     }
 
+    event.preventDefault();
     event.stopPropagation();
     actions[action]();
   }
@@ -240,7 +241,6 @@ export const createCacheModule = () => {
     const { key } = event as KeyboardEvent;
 
     if (key === 'Enter' || key === ' ') {
-      event.preventDefault();
       runAction(event);
     }
   });

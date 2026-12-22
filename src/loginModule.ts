@@ -1,4 +1,4 @@
-import { api, ApiError, helpButtons, helpPopovers } from './engine';
+import { api, ApiError, failureText, helpButtons, helpPopovers } from './engine';
 
 const API_TIMEOUT_MS = 2000;
 const NUDGE_FROM_FAILURE = 3;
@@ -150,14 +150,19 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
     reveal.setAttribute('aria-pressed', String(visible));
   }
 
-  async function post(form: HTMLFormElement, path: string, failure: string) {
+  async function post(form: HTMLFormElement, path: string, onRejected = () => {}) {
     setStatus('SENDING…', '');
     suggestions.replaceChildren();
 
     try {
       return await api(path, AbortSignal.timeout(API_TIMEOUT_MS), Object.fromEntries(new FormData(form)));
     } catch (error) {
-      setStatus(error instanceof ApiError && error.detail ? error.detail : failure, 'failed');
+      setStatus(failureText(error), 'failed');
+
+      if (error instanceof ApiError && error.status === 400) {
+        onRejected();
+      }
+
       return null;
     }
   }
@@ -186,7 +191,7 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
       showProfile(await api('/api/auth/me', AbortSignal.timeout(API_TIMEOUT_MS)));
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 401)) {
-        setStatus('✕ API UNREACHABLE', 'failed');
+        setStatus(failureText(error), 'failed');
       }
     }
   }
@@ -207,10 +212,9 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
-    const response = await post(loginForm, '/api/auth/login', '✕ SIGN IN FAILED');
+    const response = await post(loginForm, '/api/auth/login', countFailure);
 
     if (!response) {
-      countFailure();
       return;
     }
 
@@ -219,7 +223,7 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
   });
   recoverForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const response = await post(recoverForm, '/api/auth/recover', '✕ REQUEST FAILED');
+    const response = await post(recoverForm, '/api/auth/recover');
 
     if (!response) {
       return;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, STEP_BUDGET } from './engine';
+import { advance, ApiError, failureText, STEP_BUDGET } from './engine';
 
 describe('advance (playback step)', () => {
   it('stops a never-ending algorithm at the budget', () => {
@@ -34,5 +34,20 @@ describe('advance (playback step)', () => {
       throw new Error('boom');
     })();
     expect(() => advance(broken, () => {}, { steps: 0 })).toThrow('boom');
+  });
+});
+
+describe('failureText', () => {
+  it.each([
+    ['a refused connection', new TypeError('Failed to fetch'), '✕ API UNREACHABLE'],
+    ['a timeout', new DOMException('timed out', 'TimeoutError'), '✕ API UNREACHABLE'],
+    ['a dead API behind the proxy', new ApiError(502, null), '✕ API UNREACHABLE'],
+    ['an ended session', new ApiError(401, null), '✕ SIGNED OUT: SIGN IN AGAIN'],
+    ['a rate limit', new ApiError(429, null), '✕ TOO MANY REQUESTS: WAIT A MINUTE'],
+    ['a rejected request', new ApiError(400, { errors: { race: ['Too many races are running.'] } }), 'Too many races are running.'],
+    ['a crash in the API', new ApiError(500, null), '✕ API ERROR 500'],
+    ['a malformed answer', new Error('Bad step from API'), '✕ ERROR'],
+  ])('names %s', (_, error, text) => {
+    expect(failureText(error)).toBe(text);
   });
 });

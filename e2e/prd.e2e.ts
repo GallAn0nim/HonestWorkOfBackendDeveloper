@@ -811,6 +811,76 @@ for (const { name, hex } of modules) {
   }
 }
 
+const MODULE_NAMES = ['Sorting Engine', 'Maze', 'Adaptive Cache', 'Limited Edition Comics', '(In)Sanity Check', 'Observability', 'Login'];
+
+async function openByKeyboard(page: Page, name: string) {
+  await page.locator(`.hex[aria-label="Open ${name}"]`).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('dialog.open-hex')).toBeVisible();
+}
+
+async function closeHex(page: Page) {
+  await page.locator('.close-hex').click();
+  await expect(page.locator('dialog .mod')).toHaveCount(0);
+}
+
+test('Enter and Space open the help of every hex', async ({ page }) => {
+  await page.goto('/');
+  await inspect(page);
+
+  for (const name of MODULE_NAMES) {
+    await openByKeyboard(page, name);
+
+    for (const key of ['Enter', 'Space']) {
+      await page.locator('dialog .info-btn').focus();
+      await page.keyboard.press(key);
+      await expect(page.locator('dialog .info:popover-open')).toHaveCount(1);
+      await page.locator('dialog .info:popover-open .round').click();
+      await expect(page.locator('dialog .info:popover-open')).toHaveCount(0);
+    }
+
+    await closeHex(page);
+  }
+});
+
+test('A rate limit is named as a rate limit in every hex that calls the API', async ({ page }) => {
+  await page.goto('/');
+  await page.route(/\/api\/(sort|race|cache|quotes)\//, (route) => route.fulfill({ status: 429 }));
+  await inspect(page);
+
+  for (const name of ['Sorting Engine', 'Limited Edition Comics', 'Adaptive Cache', '(In)Sanity Check']) {
+    await openByKeyboard(page, name);
+
+    if (name === 'Limited Edition Comics') {
+      await page.getByRole('button', { name: 'Race ×20' }).click();
+    }
+
+    await expect(page.locator('dialog .status')).toHaveText('✕ TOO MANY REQUESTS: WAIT A MINUTE');
+    await closeHex(page);
+  }
+});
+
+test('An unreachable API does not count as a failed sign-in', async ({ page }) => {
+  await page.request.post('/api/auth/logout');
+  await page.route('**/api/auth/login', (route) => route.abort());
+  await page.goto('/');
+  await inspect(page);
+  await openByKeyboard(page, 'Login');
+  const form = page.locator('dialog .login-form');
+  await form.getByLabel('Username').fill('Test');
+  await form.locator('input[name=password]').fill('test');
+
+  for (let attempt = 1; attempt <= 8; attempt++) {
+    const failed = page.waitForEvent('requestfailed');
+    await form.getByRole('button', { name: 'Sign in' }).click();
+    await failed;
+    await expect(page.locator('dialog .mod-login .status')).toHaveText('✕ API UNREACHABLE');
+  }
+
+  await expect(form).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Forgot username or password?' })).not.toHaveClass(/nudge/);
+});
+
 test.describe('Light bulb', () => {
   test('stays hidden until Ctrl+Alt+Shift+O', async ({ page }) => {
     await page.goto('/');

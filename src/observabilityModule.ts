@@ -1,4 +1,4 @@
-import { api, helpButtons, helpPopovers } from './engine';
+import { api, failureText, helpButtons, helpPopovers } from './engine';
 
 type Level = 'INFO' | 'WARN' | 'ERROR';
 type TraceStatus = 'SUCCESS' | 'REJECTED' | 'PROCESSING' | 'QUEUED' | 'FAILED';
@@ -472,11 +472,11 @@ export const createObservabilityModule = () => {
 
   const isOpen = () => 'open' in element.dataset;
 
-  function setStatus(failed: boolean) {
-    status.textContent = failed ? '✕ API UNREACHABLE' : '● LIVE';
-    statusShort.textContent = failed ? '✕ OFFLINE' : '● LIVE';
+  function setStatus(failure = '') {
+    status.textContent = failure || '● LIVE';
+    statusShort.textContent = failure ? '✕ FAILED' : '● LIVE';
 
-    if (failed) {
+    if (failure) {
       element.dataset.result = 'failed';
       return;
     }
@@ -1040,7 +1040,7 @@ export const createObservabilityModule = () => {
   }
 
   function loadTrace() {
-    refreshTrace().catch(() => setStatus(true));
+    refreshTrace().catch((error) => setStatus(failureText(error)));
   }
 
   function resetTrace() {
@@ -1070,7 +1070,7 @@ export const createObservabilityModule = () => {
 
     try {
       const snapshot: MetricsSnapshot = await api(`${METRICS_URL}?seconds=${seconds}`, AbortSignal.timeout(POLL_MS));
-      setStatus(false);
+      setStatus();
 
       if (isOpen()) {
         showMetrics(snapshot);
@@ -1083,8 +1083,8 @@ export const createObservabilityModule = () => {
       }
 
       drawHistogram(snapshot.rps);
-    } catch {
-      setStatus(true);
+    } catch (error) {
+      setStatus(failureText(error));
     }
   }
 
