@@ -92,8 +92,9 @@ const MIN_BAR_PERCENT = 4;
 const CELL_RANGE_SECONDS = 60;
 const RANGES = [{ seconds: 60, label: '1m' }, { seconds: 300, label: '5m' }, { seconds: 900, label: '15m' }];
 const LEVELS: Level[] = ['INFO', 'WARN', 'ERROR'];
-const CHART = { width: 600, height: 130, left: 30, right: 56, top: 12, bottom: 22 };
+const CHART = { height: 150, left: 34, right: 68, top: 14, bottom: 24 };
 const CHART_TICKS = 5;
+const CLOCK_TICK_PX = 80;
 const CHART_HEADROOM = 1.2;
 const MIN_CHART_RPS = 5;
 const WARN_ERROR_RATE = 1;
@@ -147,13 +148,13 @@ const markup = `
     </div>
     <ol class="obs-log" role="log" aria-label="Application logs" tabindex="0"></ol>
   </section>
-  <section class="obs-panel open-only" data-panel="metrics">
+  <section class="obs-panel obs-scroll open-only" data-panel="metrics">
     <div class="obs-stats">
-      <div><span>HTTP REQUESTS</span><b data-k="requests">–</b><small>total</small></div>
+      <div><span>REQUESTS</span><b data-k="requests">–</b><small>total</small></div>
       <div><span>RPS</span><b data-k="rps">–</b><small>req/s</small></div>
-      <div><span>AVG RESPONSE</span><b data-k="average">–</b><small>in range</small></div>
+      <div><span>AVG LATENCY</span><b data-k="average">–</b><small>in range</small></div>
       <div><span>P95 LATENCY</span><b data-k="p95">–</b><small>in range</small></div>
-      <div><span>HTTP 5XX RATE</span><b data-k="errors">–</b><small>in range</small></div>
+      <div><span>5XX RATE</span><b data-k="errors">–</b><small>in range</small></div>
     </div>
     <div class="obs-card">
       <div class="obs-card-head">
@@ -162,7 +163,7 @@ const markup = `
           ${RANGES.map((range) => `<button type="button" data-range="${range.seconds}" aria-pressed="false">${range.label}</button>`).join('')}
         </div>
       </div>
-      <svg class="obs-chart" viewBox="0 0 ${CHART.width} ${CHART.height}" role="img" aria-label="Requests per second over the selected range">
+      <svg class="obs-chart" height="${CHART.height}" role="img" aria-label="Requests per second over the selected range">
         <g class="grid"></g>
         <path class="area"/>
         <path class="line"/>
@@ -182,7 +183,7 @@ const markup = `
       </div>
     </div>
   </section>
-  <section class="obs-panel obs-trace open-only" data-panel="trace">
+  <section class="obs-panel obs-scroll obs-trace open-only" data-panel="trace">
     <div class="obs-panel-head">
       <div><h3>Queue trace</h3><p data-k="trace-note">Run a QUEUE race in 06 / RACE to record a trace.</p></div>
       <div class="obs-toolbar">
@@ -494,6 +495,10 @@ export const createObservabilityModule = () => {
     scrollToNewest();
     loadOlderIfNear();
 
+    if (next === 'metrics') {
+      paintComparison();
+    }
+
     if (next === 'trace' && timer) {
       loadTrace();
     }
@@ -722,18 +727,20 @@ export const createObservabilityModule = () => {
     target.style.setProperty('d', `path("${path}")`);
   }
 
+  const plotWidth = () => chart.clientWidth - CHART.left - CHART.right;
+
   function drawGrid(top: number) {
     const plotHeight = CHART.height - CHART.top - CHART.bottom;
-    const plotWidth = CHART.width - CHART.left - CHART.right;
+    const clockTicks = Math.max(1, Math.min(CHART_TICKS, Math.floor(plotWidth() / CLOCK_TICK_PX)));
     const now = Date.now();
     const yTicks = Array.from({ length: CHART_TICKS + 1 }, (_, index) => {
       const y = CHART.top + plotHeight - (index / CHART_TICKS) * plotHeight;
 
-      return `<line x1="${CHART.left}" x2="${CHART.width - CHART.right}" y1="${y}" y2="${y}"/><text x="${CHART.left - 6}" y="${y + 3}" text-anchor="end">${(top * index) / CHART_TICKS}</text>`;
+      return `<line x1="${CHART.left}" x2="${CHART.left + plotWidth()}" y1="${y}" y2="${y}"/><text x="${CHART.left - 6}" y="${y + 4}" text-anchor="end">${(top * index) / CHART_TICKS}</text>`;
     });
-    const xTicks = Array.from({ length: CHART_TICKS + 1 }, (_, index) => {
-      const x = CHART.left + (index / CHART_TICKS) * plotWidth;
-      const time = new Date(now - range * 1000 * (1 - index / CHART_TICKS));
+    const xTicks = Array.from({ length: clockTicks + 1 }, (_, index) => {
+      const x = CHART.left + (index / clockTicks) * plotWidth();
+      const time = new Date(now - range * 1000 * (1 - index / clockTicks));
 
       return `<text x="${x}" y="${CHART.height - 6}" text-anchor="middle">${formatClock(time)}</text>`;
     });
@@ -742,10 +749,9 @@ export const createObservabilityModule = () => {
 
   function pointsOf(series: number[], top: number) {
     const plotHeight = CHART.height - CHART.top - CHART.bottom;
-    const plotWidth = CHART.width - CHART.left - CHART.right;
 
     return series.map((value, index) => ({
-      x: CHART.left + (index / (series.length - 1)) * plotWidth,
+      x: CHART.left + (index / (series.length - 1)) * plotWidth(),
       y: CHART.top + plotHeight - (value / top) * plotHeight,
     }));
   }
@@ -770,7 +776,7 @@ export const createObservabilityModule = () => {
     chart.querySelector('.tip')!.setAttribute('cx', String(last.x));
     chart.querySelector('.tip')!.setAttribute('cy', String(last.y));
     const label = chart.querySelector('.tip-label')!;
-    label.setAttribute('x', String(CHART.width - 2));
+    label.setAttribute('x', String(chart.clientWidth - 2));
     label.setAttribute('y', String(Math.max(CHART.top + 8, last.y - 8)));
     label.textContent = `${series[series.length - 1].toFixed(1)} rps`;
   }
@@ -842,7 +848,7 @@ export const createObservabilityModule = () => {
     });
     legend.replaceChildren(...(count ? [totalLabel, ...chips] : []));
 
-    if (lastSnapshot) {
+    if (lastSnapshot && chart.clientWidth) {
       drawChart(lastSnapshot);
     }
   }

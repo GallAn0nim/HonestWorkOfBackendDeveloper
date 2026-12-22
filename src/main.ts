@@ -72,7 +72,6 @@ const TOUCH_LIFT = 80;
 const KEY_STEP = 24;
 const TAP_SLOP = 10;
 const LENS_RADIUS_PER_HEX_HEIGHT = 0.75;
-const FIT_MARGIN = 0.96;
 const BULB_CLICKS = 50;
 const BULB_VISIBLE_MS = 5 * 60_000;
 const BULB_TICK_MS = 1000;
@@ -591,22 +590,7 @@ function openHex(module: Module, hex: HTMLElement) {
   module.element.dataset.open = '';
   dialog.showModal();
   module.setActive(true);
-  fitObserver.observe(module.element);
-  fitObserver.observe(bigHex);
 }
-
-const fitObserver = new ResizeObserver(() => {
-  const element = openFrom?.module.element;
-
-  if (!element) {
-    return;
-  }
-
-  const hexWidth = bigHex.offsetWidth;
-  const hexHeight = bigHex.offsetHeight;
-  const scale = Math.min(1, (FIT_MARGIN * hexHeight) / (element.offsetHeight + (hexHeight * element.offsetWidth) / (2 * hexWidth)));
-  element.style.transform = scale < 1 ? `scale(${scale})` : '';
-});
 
 dialog.addEventListener('close', () => {
   if (!openFrom) {
@@ -615,8 +599,6 @@ dialog.addEventListener('close', () => {
 
   const { module, hex } = openFrom;
   openFrom = null;
-  fitObserver.disconnect();
-  module.element.style.transform = '';
   module.setActive(lit);
   delete module.element.dataset.open;
   hex.querySelector('.hex-inner')!.append(module.element);

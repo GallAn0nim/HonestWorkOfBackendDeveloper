@@ -33,12 +33,12 @@ const markup = `
     ${helpButtons('cache', 'Adaptive Cache')}
   </div>
   <div class="mod-title"><span class="alg open-only">PostgreSQL → In-Memory</span></div>
-  <svg class="cache-flow" viewBox="0 0 320 140" role="img" aria-label="Requests flow from a source to PostgreSQL or to the in-memory cache">
+  <svg class="cache-flow" viewBox="-12 0 332 140" role="img" aria-label="Requests flow from a source to PostgreSQL or to the in-memory cache">
     <path class="line line-source" d="${SOURCE_LINE}"/>
     <path class="line line-postgresql" d="${POSTGRESQL_LINE}"/>
     <path class="line line-cache" d="${CACHE_LINE}"/>
     <line class="threshold-stem" x1="150" y1="30" x2="150" y2="66"/>
-    <g class="threshold"><rect x="108" y="10" width="84" height="20" rx="4"/><text x="150" y="23.5" text-anchor="middle">SWITCH @ 4 RPS</text></g>
+    <g class="threshold"><rect x="94" y="10" width="112" height="20" rx="4"/><text x="150" y="23.5" text-anchor="middle">SWITCH @ 4 RPS</text></g>
     <circle class="junction" cx="150" cy="70" r="4"/>
     <g class="send" data-a="send" role="button" tabindex="0" aria-label="Send request"><circle cx="22" cy="70" r="18"/><text x="22" y="46" text-anchor="middle" class="tag">SEND</text></g>
     <g class="database"><ellipse cx="260" cy="22" rx="16" ry="6"/><path d="M244 22v20c0 3.3 7.2 6 16 6s16-2.7 16-6V22M244 32c0 3.3 7.2 6 16 6s16-2.7 16-6"/><text x="260" y="62" text-anchor="middle" class="tag">POSTGRESQL</text></g>
