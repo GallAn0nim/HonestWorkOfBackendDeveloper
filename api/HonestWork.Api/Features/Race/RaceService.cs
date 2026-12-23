@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace HonestWork.Api.Features.Race;
 
-public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory scopes, ILogger<RaceService> logger)
+public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory scopes, TimeProvider time, ILogger<RaceService> logger)
 {
     private const int Comics = 1;
     private const string UnsafeMode = "unsafe";
@@ -77,7 +77,7 @@ public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory sco
             .Select(customer => Task.Run(() => Arrive(requests.Writer, comicId, customer, cancellationToken)));
         await Task.WhenAll(arrivals);
         requests.Writer.Complete();
-        queues[comicId] = new PendingQueue(requests.Reader, Environment.TickCount64);
+        queues[comicId] = new PendingQueue(requests.Reader, time.GetMonotonicMilliseconds());
         logger.OrdersQueued(requests.Reader.Count, comicId);
 
         return new QueuedRace(comicId, requests.Reader.Count);
@@ -92,13 +92,13 @@ public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory sco
             return new ValidationError("runId", "This queue was already processed or has expired. Race again.");
         }
 
-        logger.WorkerStarted(runId, Environment.TickCount64 - queue.CreatedAt);
+        logger.WorkerStarted(runId, time.GetMonotonicMilliseconds() - queue.CreatedAt);
         Activity.Current?.SetTag(RaceTracing.RunIdTag, runId);
         var request = Activity.Current?.Context;
         using var budget = TimeBudget(cancellationToken);
         using var scope = scopes.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<HonestWorkDbContext>();
-        var started = Stopwatch.GetTimestamp();
+        var started = time.GetTimestamp();
         var purchases = new bool[settings.Customers];
 
         try
@@ -108,7 +108,7 @@ public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory sco
                 purchases[order.Customer] = await Fulfil(database, runId, order, request, budget.Token);
             }
 
-            var duration = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            var duration = time.GetElapsedTime(started).TotalMilliseconds;
 
             return Report(QueueMode, runId, await Summarize(database, runId, purchases, duration, budget.Token));
         }
@@ -120,10 +120,10 @@ public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory sco
         }
     }
 
-    private static async Task Arrive(ChannelWriter<QueuedOrder> requests, Guid runId, int customer, CancellationToken token)
+    private async Task Arrive(ChannelWriter<QueuedOrder> requests, Guid runId, int customer, CancellationToken token)
     {
         using var span = RaceTracing.Source.StartActivity(ActivityKind.Producer, tags: [new(RaceTracing.RunIdTag, runId), new(RaceTracing.CustomerTag, customer)], name: RaceTracing.Enqueue);
-        await requests.WriteAsync(new QueuedOrder(customer, span?.Context ?? default, Stopwatch.GetTimestamp()), token);
+        await requests.WriteAsync(new QueuedOrder(customer, span?.Context ?? default, time.GetTimestamp()), token);
     }
 
     private async Task<bool> Fulfil(HonestWorkDbContext database, Guid runId, QueuedOrder order, ActivityContext? request, CancellationToken token)
@@ -132,7 +132,7 @@ public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory sco
         [
             new(RaceTracing.RunIdTag, runId),
             new(RaceTracing.CustomerTag, order.Customer),
-            new(RaceTracing.QueueWaitTag, Stopwatch.GetElapsedTime(order.EnqueuedAt).TotalMilliseconds),
+            new(RaceTracing.QueueWaitTag, time.GetElapsedTime(order.EnqueuedAt).TotalMilliseconds),
         ];
         ActivityLink[] links = request is { } context ? [new ActivityLink(context)] : [];
         using var work = RaceTracing.Source.StartActivity(ActivityKind.Consumer, order.Trace, tags, links, name: RaceTracing.Work);
@@ -188,11 +188,11 @@ public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory sco
         {
             using var budget = TimeBudget(cancellationToken);
             var comicId = await WithDatabase(database => CreateComic(database, budget.Token));
-            var started = Stopwatch.GetTimestamp();
+            var started = time.GetTimestamp();
             var buyers = Enumerable.Range(0, settings.Customers)
                 .Select(customer => Task.Run(() => WithDatabase(database => buy(database, comicId, customer, budget.Token))));
             var purchases = await Task.WhenAll(buyers);
-            var duration = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            var duration = time.GetElapsedTime(started).TotalMilliseconds;
 
             return Report(mode, comicId, await WithDatabase(database => Summarize(database, comicId, purchases, duration, budget.Token)));
         }
@@ -239,8 +239,7 @@ public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory sco
 
     private void RemoveStaleQueues()
     {
-        var staleSince = Environment.TickCount64 - settings.PendingQueueSeconds * 1000L;
-
+        var staleSince = time.GetMonotonicMilliseconds() - settings.PendingQueueSeconds * 1000L;
         var dropped = 0;
 
         foreach (var entry in queues)

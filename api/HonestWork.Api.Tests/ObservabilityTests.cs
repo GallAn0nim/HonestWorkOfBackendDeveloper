@@ -80,7 +80,7 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
     [Fact]
     public void Log_history_pages_from_newest_to_oldest()
     {
-        var stream = new LogStream(Settings);
+        var stream = new LogStream(Settings, TimeProvider.System);
 
         for (var index = 1; index <= 5; index++)
         {
@@ -107,7 +107,7 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
     [Fact]
     public void Log_stream_keeps_exception_details_out()
     {
-        var stream = new LogStream(Settings);
+        var stream = new LogStream(Settings, TimeProvider.System);
         var logger = new LogStreamLoggerProvider(stream).CreateLogger("HonestWork.Api.Features.Race.RaceService");
 
         logger.LogError(new InvalidOperationException("Password=hunter2"), "Race {RaceMode} failed", "atomic");
@@ -193,7 +193,7 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
     [Fact]
     public void Race_traces_keep_only_recent_runs()
     {
-        using var traces = new RaceTraces(Settings, new LogStream(Settings));
+        using var traces = new RaceTraces(Settings, new LogStream(Settings, TimeProvider.System));
         var runIds = Enumerable.Range(0, 11).Select(_ => Guid.NewGuid()).ToList();
 
         foreach (var runId in runIds)

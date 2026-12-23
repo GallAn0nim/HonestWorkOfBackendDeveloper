@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using HonestWork.Api.Features.Race;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HonestWork.Api.Tests;
 
@@ -83,6 +85,26 @@ public class RaceTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
         var response = await busy.PostAsync("/api/race/queue", null);
 
         await AssertRejected(response, "race");
+    }
+
+    [Fact]
+    public async Task An_expired_queue_makes_room_for_a_new_one_and_can_no_longer_be_processed()
+    {
+        var clock = new ManualClock();
+        var visitor = factory.WithWebHostBuilder(builder => builder
+            .UseSetting("Race:MaxPendingQueues", "1")
+            .UseSetting("Race:PendingQueueSeconds", "60")
+            .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(clock))).CreateClient();
+        var queued = await visitor.PostAsync("/api/race/queue", null);
+        var expired = await queued.Content.ReadFromJsonAsync<QueuedRace>();
+
+        clock.Advance(TimeSpan.FromSeconds(60));
+        await AssertRejected(await visitor.PostAsync("/api/race/queue", null), "race");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var next = await visitor.PostAsync("/api/race/queue", null);
+
+        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+        await AssertRejected(await visitor.PostAsync($"/api/race/queue/{expired!.RunId}/process", null), "runId");
     }
 
     async Task<RaceResult> Race(string url)

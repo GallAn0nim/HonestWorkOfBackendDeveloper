@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using HonestWork.Api.Features.Cache;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HonestWork.Api.Tests;
 
@@ -77,6 +79,26 @@ public class CacheServiceTests(SignedInFactory factory) : IClassFixture<SignedIn
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
         Assert.Contains("session", problem!.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task An_idle_session_makes_room_for_a_new_one()
+    {
+        var clock = new ManualClock();
+        var client = factory.WithWebHostBuilder(builder => builder
+            .UseSetting("Cache:MaxSessions", "1")
+            .UseSetting("Cache:SessionIdleSeconds", "120")
+            .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(clock))).CreateClient();
+        var newcomer = Guid.NewGuid();
+        await Query(client, Guid.NewGuid());
+
+        clock.Advance(TimeSpan.FromSeconds(120));
+        var tooEarly = await client.PostAsync($"/api/cache/{newcomer}/requests", null);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var afterIdle = await client.PostAsync($"/api/cache/{newcomer}/requests", null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, tooEarly.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, afterIdle.StatusCode);
     }
 
     [Fact]

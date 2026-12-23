@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace HonestWork.Api.Features.Observability;
 
-public class LogStream(IOptions<ObservabilityOptions> options)
+public class LogStream(IOptions<ObservabilityOptions> options, TimeProvider time)
 {
     private readonly ObservabilityOptions settings = options.Value;
     private readonly Queue<LogEntry> history = new();
@@ -18,7 +18,7 @@ public class LogStream(IOptions<ObservabilityOptions> options)
     {
         lock (gate)
         {
-            var entry = new LogEntry(++lastId, DateTimeOffset.UtcNow, level, module, message, traceId, spanId);
+            var entry = new LogEntry(++lastId, time.GetUtcNow(), level, module, message, traceId, spanId);
 
             if (history.Count == settings.LogHistorySize)
             {

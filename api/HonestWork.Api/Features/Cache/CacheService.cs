@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using HonestWork.Api.Data;
 using HonestWork.Api.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace HonestWork.Api.Features.Cache;
 
-public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory scopes, HybridCache cache, ILogger<CacheService> logger)
+public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory scopes, HybridCache cache, TimeProvider time, ILogger<CacheService> logger)
 {
     private const string SalesQuery = """
         SELECT c."Name" AS "Category", COUNT(*) AS "Orders", SUM(o."Quantity"::bigint * p."PriceCents") AS "Revenue"
@@ -40,9 +39,10 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
             return new ValidationError("session", "Too many demo sessions are open. Try again in a moment.");
         }
 
-        var started = Stopwatch.GetTimestamp();
-        var session = sessions.GetOrAdd(sessionId, _ => new CacheSession(Environment.TickCount64));
-        var recorded = session.Record(Environment.TickCount64, settings);
+        var started = time.GetTimestamp();
+        var now = time.GetMonotonicMilliseconds();
+        var session = sessions.GetOrAdd(sessionId, _ => new CacheSession(now));
+        var recorded = session.Record(now, settings);
         var metrics = recorded.Metrics;
 
         if (recorded.Switched)
@@ -64,7 +64,7 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
                 : await QuerySales(session, cancellationToken);
             queried |= !metrics.CacheActive;
 
-            var latency = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            var latency = time.GetElapsedTime(started).TotalMilliseconds;
             var cacheStatus = metrics.CacheActive ? (queried ? CacheStatus.Miss : CacheStatus.Hit) : CacheStatus.Disabled;
 
             var source = queried ? ReportSource.PostgreSql : ReportSource.Cache;
@@ -100,7 +100,7 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
 
     private async Task RemoveIdleSessions()
     {
-        var idleSince = Environment.TickCount64 - settings.SessionIdleSeconds * 1000L;
+        var idleSince = time.GetMonotonicMilliseconds() - settings.SessionIdleSeconds * 1000L;
         var idle = sessions.Where(entry => entry.Value.LastSeen < idleSince).Select(entry => entry.Key).ToList();
 
         foreach (var sessionId in idle)

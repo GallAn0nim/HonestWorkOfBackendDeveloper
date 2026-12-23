@@ -15,6 +15,7 @@ public sealed class RequestMetrics : IDisposable
     private readonly ObservabilityOptions settings;
     private readonly IMeterFactory meterFactory;
     private readonly EndpointDataSource endpoints;
+    private readonly TimeProvider time;
     private readonly MeterListener listener = new();
     private readonly Sample[] samples;
     private readonly Dictionary<EndpointKey, long> totals = [];
@@ -23,12 +24,13 @@ public sealed class RequestMetrics : IDisposable
     private int count;
     private long requests;
 
-    public RequestMetrics(IOptions<ObservabilityOptions> options, IMeterFactory meterFactory, EndpointDataSource endpoints)
+    public RequestMetrics(IOptions<ObservabilityOptions> options, IMeterFactory meterFactory, EndpointDataSource endpoints, TimeProvider time)
     {
         settings = options.Value;
         samples = new Sample[settings.MetricSampleCapacity];
         this.meterFactory = meterFactory;
         this.endpoints = endpoints;
+        this.time = time;
         listener.InstrumentPublished = (instrument, subscriber) =>
         {
             if (instrument.Meter.Scope == meterFactory && instrument.Meter.Name == HostingMeter && instrument.Name == DurationInstrument)
@@ -49,7 +51,7 @@ public sealed class RequestMetrics : IDisposable
             return new ValidationError("seconds", $"Use one of: {string.Join(", ", Ranges)}.");
         }
 
-        var now = Environment.TickCount64;
+        var now = time.GetMonotonicMilliseconds();
         var reading = Read(now - range * 1000L);
         var window = reading.Window;
         var current = window.Count(sample => sample.At > now - settings.CurrentRpsSeconds * 1000L);
@@ -94,7 +96,7 @@ public sealed class RequestMetrics : IDisposable
 
         lock (gate)
         {
-            samples[next] = new Sample(Environment.TickCount64, method, route, status, milliseconds);
+            samples[next] = new Sample(time.GetMonotonicMilliseconds(), method, route, status, milliseconds);
             next = (next + 1) % samples.Length;
             count = Math.Min(count + 1, samples.Length);
             var endpoint = new EndpointKey(method, route);
