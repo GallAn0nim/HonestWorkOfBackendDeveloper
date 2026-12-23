@@ -46,6 +46,8 @@ app.StartObservability();
 app.Services.MigrateDatabase();
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
+// Before the HTTPS redirect and the rate limits, which the container's own health check must not meet.
+app.UseHealthChecks("/health");
 app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
