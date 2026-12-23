@@ -44,7 +44,7 @@ public class RaceQueueService(IOptions<RaceOptions> options, IServiceScopeFactor
         {
             logger.RunMissing(runId);
 
-            return new ValidationError("runId", "This queue was already processed or has expired. Race again.");
+            return new Error(ErrorKind.NotFound, "This queue was already processed or has expired. Race again.");
         }
 
         logger.WorkerStarted(runId, time.GetMonotonicMilliseconds() - queue.CreatedAt);

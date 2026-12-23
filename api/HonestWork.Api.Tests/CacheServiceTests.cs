@@ -76,9 +76,9 @@ public class CacheServiceTests(SignedInFactory factory) : IClassFixture<SignedIn
 
         var response = await client.PostAsync($"/api/cache/{Guid.NewGuid()}/requests", null);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
-        Assert.Contains("session", problem!.Errors.Keys);
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Too many demo sessions are open. Try again in a moment.", problem?.Detail);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class CacheServiceTests(SignedInFactory factory) : IClassFixture<SignedIn
         clock.Advance(TimeSpan.FromSeconds(1));
         var afterIdle = await client.PostAsync($"/api/cache/{newcomer}/requests", null);
 
-        Assert.Equal(HttpStatusCode.BadRequest, tooEarly.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, tooEarly.StatusCode);
         Assert.Equal(HttpStatusCode.OK, afterIdle.StatusCode);
     }
 

@@ -62,10 +62,10 @@ export class ApiError extends Error {
   readonly status: number;
   readonly detail?: string;
 
-  constructor(status: number, body: { errors?: Record<string, string[]> } | null) {
+  constructor(status: number, body: { errors?: Record<string, string[]>; detail?: string } | null) {
     super(`API ${status}`);
     this.status = status;
-    this.detail = Object.values(body?.errors ?? {})[0]?.[0];
+    this.detail = Object.values(body?.errors ?? {})[0]?.[0] ?? body?.detail;
   }
 }
 
@@ -92,7 +92,7 @@ export function failureText(error: unknown) {
   }
 
   if (error.status === 429) {
-    return '✕ TOO MANY REQUESTS: WAIT A MINUTE';
+    return error.detail ?? '✕ TOO MANY REQUESTS: WAIT A MINUTE';
   }
 
   return error.detail ?? `✕ API ERROR ${error.status}`;

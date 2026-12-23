@@ -17,7 +17,7 @@ public class SortingController(SortingService service) : ControllerBase
 
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         return Ok(result.Value);
@@ -31,7 +31,7 @@ public class SortingController(SortingService service) : ControllerBase
 
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         return Ok(result.Value);
@@ -45,7 +45,7 @@ public class SortingController(SortingService service) : ControllerBase
 
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         return Ok(result.Value);

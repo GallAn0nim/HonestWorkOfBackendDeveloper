@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace HonestWork.Api.Tests;
 
@@ -132,6 +133,18 @@ public class ProductionTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
         Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Production_migrates_an_empty_database_before_it_answers()
+    {
+        var emptyDatabase = new NpgsqlConnectionStringBuilder(await TestDatabase.ConnectionString) { Database = $"empty_{Guid.NewGuid():N}" };
+        var production = Production().WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:HonestWork", emptyDatabase.ConnectionString));
+        var client = production.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("Test", "test"));
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
     }
 
     WebApplicationFactory<Program> Production()

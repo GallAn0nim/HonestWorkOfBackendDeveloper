@@ -56,7 +56,7 @@ public class RaceTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
 
         var again = await client.PostAsync($"/api/race/queue/{run.RunId}/process", null);
 
-        await AssertRejected(again, "runId");
+        await AssertRejected(again, HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class RaceTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
     {
         var response = await client.PostAsync($"/api/race/queue/{Guid.NewGuid()}/process", null);
 
-        await AssertRejected(response, "runId");
+        await AssertRejected(response, HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class RaceTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
 
         var response = await busy.PostAsync("/api/race/atomic", null);
 
-        await AssertRejected(response, "race");
+        await AssertRejected(response, HttpStatusCode.TooManyRequests);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class RaceTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
 
         var response = await busy.PostAsync("/api/race/queue", null);
 
-        await AssertRejected(response, "race");
+        await AssertRejected(response, HttpStatusCode.TooManyRequests);
     }
 
     [Fact]
@@ -99,12 +99,12 @@ public class RaceTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
         var expired = await queued.Content.ReadFromJsonAsync<QueuedRace>();
 
         clock.Advance(TimeSpan.FromSeconds(60));
-        await AssertRejected(await visitor.PostAsync("/api/race/queue", null), "race");
+        await AssertRejected(await visitor.PostAsync("/api/race/queue", null), HttpStatusCode.TooManyRequests);
         clock.Advance(TimeSpan.FromSeconds(1));
         var next = await visitor.PostAsync("/api/race/queue", null);
 
         Assert.Equal(HttpStatusCode.OK, next.StatusCode);
-        await AssertRejected(await visitor.PostAsync($"/api/race/queue/{expired!.RunId}/process", null), "runId");
+        await AssertRejected(await visitor.PostAsync($"/api/race/queue/{expired!.RunId}/process", null), HttpStatusCode.NotFound);
     }
 
     async Task<RaceResult> Race(string url)
@@ -121,10 +121,10 @@ public class RaceTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
         return factory.WithWebHostBuilder(builder => builder.UseSetting(key, value)).CreateClient();
     }
 
-    static async Task AssertRejected(HttpResponseMessage response, string field)
+    static async Task AssertRejected(HttpResponseMessage response, HttpStatusCode expected)
     {
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
-        Assert.Contains(field, problem!.Errors.Keys);
+        Assert.Equal(expected, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.False(string.IsNullOrEmpty(problem?.Detail));
     }
 }
