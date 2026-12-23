@@ -1,5 +1,16 @@
 import { api, createSpeed, failureText, speedControl } from './engine';
-import { checkRace, fromApi, replay, SIZE, SOLVERS, toRacer, wallPath, type Maze, type Racer, type Solver } from './maze';
+import {
+  checkRace,
+  fromApi,
+  replay,
+  SIZE,
+  SOLVERS,
+  toRacer,
+  wallPath,
+  type Maze,
+  type Racer,
+  type Solver,
+} from './maze';
 
 const RACER_COUNT = 5;
 const TICK_MS = 25;
@@ -76,7 +87,9 @@ export function createMazeRace() {
     sync();
 
     try {
-      const body = await api('/api/maze/race', AbortSignal.timeout(API_TIMEOUT_MS), { algorithms: solvers.map((solver) => solver.key) });
+      const body = await api('/api/maze/race', AbortSignal.timeout(API_TIMEOUT_MS), {
+        algorithms: solvers.map((solver) => solver.key),
+      });
 
       if (loadId !== raceId) {
         return;
@@ -84,7 +97,12 @@ export function createMazeRace() {
 
       const served = fromApi(body.maze);
 
-      if (served.width !== SIZE || served.height !== SIZE || !Array.isArray(body.racers) || !Array.isArray(body.winners)) {
+      if (
+        served.width !== SIZE ||
+        served.height !== SIZE ||
+        !Array.isArray(body.racers) ||
+        !Array.isArray(body.winners)
+      ) {
         throw new Error(`Bad race from API: ${JSON.stringify(body)}`);
       }
 

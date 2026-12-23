@@ -1,6 +1,18 @@
 import { api, createModule, yesNo, type Run } from './engine';
 import { createMazeRace } from './mazeRace';
-import { fromApi, replay, replayGeneration, SIZE, SOLVERS, startGeneration, validate, wallPath, type GenerationStep, type Maze, type MazeStep } from './maze';
+import {
+  fromApi,
+  replay,
+  replayGeneration,
+  SIZE,
+  SOLVERS,
+  startGeneration,
+  validate,
+  wallPath,
+  type GenerationStep,
+  type Maze,
+  type MazeStep,
+} from './maze';
 
 const SEED_LIMIT = 2 ** 31;
 
@@ -14,7 +26,8 @@ export const createMaze = () => {
     label: 'Maze',
     cell: '02 / MAZE',
     open: '02 / MAZE GENERATOR + SOLVER',
-    about: 'A visualization of how a maze is built and then solved. Watch the walls get carved out, then a randomly picked solver looks for the way from the blue entrance to the pink exit. In the Race tab five solvers share one maze: guess which one reaches the exit first.',
+    about:
+      'A visualization of how a maze is built and then solved. Watch the walls get carved out, then a randomly picked solver looks for the way from the blue entrance to the pink exit. In the Race tab five solvers share one maze: guess which one reaches the exit first.',
     tech: 'The .NET API generates the maze from a seed and runs the solver, recording every step. The page only replays those steps, then checks that every cell is reachable, the replayed walls match the served maze and the path really connects entrance and exit. Randomized Prim grows the maze from one cell by knocking down a random wall on its edge, then opens a few extra walls so there is more than one route. In the Race tab the API runs five solvers on one maze and names the one that reaches the exit in the fewest steps; the page replays them side by side and checks that verdict against the routes.',
     success: '✓ PATH FOUND',
     failure: '✕ FAILED',
@@ -151,7 +164,14 @@ export const createMaze = () => {
           };
         },
         phaseDone: () => doors.length === 2,
-        counters: () => [String(carved), String(loops), String(visits), String(seen.size), String(visits - seen.size), String(path.length)],
+        counters: () => [
+          String(carved),
+          String(loops),
+          String(visits),
+          String(seen.size),
+          String(visits - seen.size),
+          String(path.length),
+        ],
         draw() {
           if (!maze) {
             return;
@@ -176,7 +196,8 @@ export const createMaze = () => {
   tabs.className = 'maze-tabs open-only';
   tabs.setAttribute('role', 'group');
   tabs.setAttribute('aria-label', 'View');
-  tabs.innerHTML = '<button type="button" data-tab="solve">Solve</button><button type="button" data-tab="race">Race</button>';
+  tabs.innerHTML =
+    '<button type="button" data-tab="solve">Solve</button><button type="button" data-tab="race">Race</button>';
   element.querySelector('.mod-head')!.after(tabs);
   element.querySelector('.mod-actions')!.after(race.element);
   let active = false;
@@ -184,12 +205,16 @@ export const createMaze = () => {
   function showTab(tab: string) {
     element.dataset.tab = tab;
     race.element.hidden = tab !== 'race';
-    tabs.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.tab === tab)));
+    tabs
+      .querySelectorAll<HTMLButtonElement>('[data-tab]')
+      .forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.tab === tab)));
     solve.setActive(active && tab === 'solve');
     race.setActive(active && tab === 'race');
   }
 
-  tabs.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((button) => button.addEventListener('click', () => showTab(button.dataset.tab!)));
+  tabs
+    .querySelectorAll<HTMLButtonElement>('[data-tab]')
+    .forEach((button) => button.addEventListener('click', () => showTab(button.dataset.tab!)));
   showTab('solve');
 
   return {

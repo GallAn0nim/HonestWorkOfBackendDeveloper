@@ -58,13 +58,16 @@ function drawSpark(layer: SVGSVGElement, from: Point, to: Point, delay: number, 
   const total = duration + TRAIL_MS;
   const drawn = duration / total;
 
-  return spark.animate([
-    { strokeDashoffset: 1, opacity: strength },
-    { strokeDashoffset: 0, opacity: strength, offset: drawn },
-    { strokeDashoffset: 0, opacity: 0.3 * strength, offset: drawn + (1 - drawn) * 0.3 },
-    { strokeDashoffset: 0, opacity: 0.8 * strength, offset: drawn + (1 - drawn) * 0.5 },
-    { strokeDashoffset: 0, opacity: 0 },
-  ], { duration: total, delay }).finished;
+  return spark.animate(
+    [
+      { strokeDashoffset: 1, opacity: strength },
+      { strokeDashoffset: 0, opacity: strength, offset: drawn },
+      { strokeDashoffset: 0, opacity: 0.3 * strength, offset: drawn + (1 - drawn) * 0.3 },
+      { strokeDashoffset: 0, opacity: 0.8 * strength, offset: drawn + (1 - drawn) * 0.5 },
+      { strokeDashoffset: 0, opacity: 0 },
+    ],
+    { duration: total, delay },
+  ).finished;
 }
 
 function flashCorner(layer: SVGSVGElement, corner: Point, delay: number, strength: number) {
@@ -76,15 +79,24 @@ function flashCorner(layer: SVGSVGElement, corner: Point, delay: number, strengt
   flash.style.opacity = '0';
   layer.append(flash);
 
-  return flash.animate([{ opacity: 0 }, { opacity: strength, offset: 0.15 }, { opacity: 0 }], { duration: TRAIL_MS, delay }).finished;
+  return flash.animate([{ opacity: 0 }, { opacity: strength, offset: 0.15 }, { opacity: 0 }], {
+    duration: TRAIL_MS,
+    delay,
+  }).finished;
 }
 
-export function sendSignals(comb: HTMLElement, { points, links, starts }: Honeycomb, centre: Point, inward: boolean): SignalRun {
+export function sendSignals(
+  comb: HTMLElement,
+  { points, links, starts }: Honeycomb,
+  centre: Point,
+  inward: boolean,
+): SignalRun {
   const { arrival, parent } = sparkTree(points, links, starts);
   const scale = SIGNAL_MS / Math.max(...arrival.values());
   const at = (id: number) => (inward ? SIGNAL_MS - arrival.get(id)! * scale : arrival.get(id)! * scale);
   const farthest = Math.max(...points.map((point) => Math.hypot(point.x - centre.x, point.y - centre.y)));
-  const strength = (from: Point, to: Point) => 1 - (FAR_FADE * Math.hypot((from.x + to.x) / 2 - centre.x, (from.y + to.y) / 2 - centre.y)) / farthest;
+  const strength = (from: Point, to: Point) =>
+    1 - (FAR_FADE * Math.hypot((from.x + to.x) / 2 - centre.x, (from.y + to.y) / 2 - centre.y)) / farthest;
   const layer = document.createElementNS(SVG_NS, 'svg');
   layer.classList.add('signals');
   comb.append(layer);
@@ -94,9 +106,18 @@ export function sendSignals(comb: HTMLElement, { points, links, starts }: Honeyc
     const from = inward ? id : towardCentre;
     const to = inward ? towardCentre : id;
 
-    return drawSpark(layer, points[from], points[to], at(from), Math.abs(at(to) - at(from)), strength(points[from], points[to]));
+    return drawSpark(
+      layer,
+      points[from],
+      points[to],
+      at(from),
+      Math.abs(at(to) - at(from)),
+      strength(points[from], points[to]),
+    );
   });
-  const flashes = links.flatMap((next, id) => (next.size === OUTER_CORNER_LINKS ? [flashCorner(layer, points[id], at(id), strength(points[id], points[id]))] : []));
+  const flashes = links.flatMap((next, id) =>
+    next.size === OUTER_CORNER_LINKS ? [flashCorner(layer, points[id], at(id), strength(points[id], points[id]))] : [],
+  );
 
   Promise.allSettled([...sparks, ...flashes]).then(() => layer.remove());
 

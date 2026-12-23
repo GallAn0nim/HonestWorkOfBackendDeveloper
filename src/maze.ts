@@ -15,7 +15,8 @@ const OPPOSITE: Record<number, number> = { [NORTH]: SOUTH, [EAST]: WEST, [SOUTH]
 export function fromApi(body: unknown): Maze {
   const maze = body as Maze;
   const isCount = (value: unknown) => Number.isInteger(value) && (value as number) > 0;
-  const isCell = (value: unknown) => Number.isInteger(value) && (value as number) >= 0 && (value as number) < maze.cells.length;
+  const isCell = (value: unknown) =>
+    Number.isInteger(value) && (value as number) >= 0 && (value as number) < maze.cells.length;
   const wellFormed =
     isCount(maze?.width) &&
     isCount(maze.height) &&
@@ -50,15 +51,60 @@ export function wallPath(maze: Maze) {
 }
 
 export const SOLVERS: Solver[] = [
-  { key: 'dfs', name: 'Depth-First Search', big: 'stack', info: 'Runs down one corridor until it hits a wall, then backs up. It keeps its route on a stack: each step pushes an unvisited neighbour, a dead end pops back to the last fork. It finds a way out, not necessarily the shortest one.' },
-  { key: 'bfs', name: 'Breadth-First Search', big: 'queue', info: 'Spreads out evenly like water. A queue visits every cell one step from the entrance, then every cell two steps away, and so on, so the first route to reach the exit is always the shortest.' },
-  { key: 'astar', name: 'A* Search', big: 'f = g + h', info: 'Knows roughly where the exit is. It always expands the open cell with the lowest f = g + h, where g is the steps walked so far and h is the Manhattan distance to the exit, ignoring walls. It still finds the shortest route, while exploring fewer cells than Dijkstra.' },
-  { key: 'dijkstra', name: 'Dijkstra', big: 'f = g', info: 'Checks everything nearby first. It always expands the open cell with the fewest steps walked from the entrance (f = g), so it finds the shortest route without any idea where the exit is.' },
-  { key: 'greedy', name: 'Greedy Best-First', big: 'f = h', info: 'Heads straight for the exit and ignores how far it has walked. It always expands the open cell closest to the exit (f = h). Often fast, but the route it finds can be far from the shortest.' },
-  { key: 'bidirectional', name: 'Bidirectional BFS', big: '2 queues', info: 'Searches from both ends at once and meets in the middle. Two breadth-first queues take turns, one from the entrance and one from the exit, until a cell is reached by both. Each side only covers about half the distance.' },
-  { key: 'tremaux', name: 'Trémaux', big: 'chalk marks', info: 'Marks every passage it walks and never takes a marked one twice. At a dead end it walks back to the last cell with an unmarked way out. It needs no map and always finds the exit.' },
-  { key: 'drunkmouse', name: 'Drunk Mouse', big: 'random walk', info: 'Stumbles in a random direction every step. Gets there, eventually. Maybe. When it steps onto a cell it already walked through, the loop is cut from its route. It gives up after a move limit.' },
-  { key: 'wallhugger', name: 'Wall Hugger', big: 'no map', info: 'One hand on the wall. At every cell it turns right if it can, else goes straight, else left, else turns back. It needs no map, but loops in the maze can make it walk the same corridors again. It gives up after a move limit.' },
+  {
+    key: 'dfs',
+    name: 'Depth-First Search',
+    big: 'stack',
+    info: 'Runs down one corridor until it hits a wall, then backs up. It keeps its route on a stack: each step pushes an unvisited neighbour, a dead end pops back to the last fork. It finds a way out, not necessarily the shortest one.',
+  },
+  {
+    key: 'bfs',
+    name: 'Breadth-First Search',
+    big: 'queue',
+    info: 'Spreads out evenly like water. A queue visits every cell one step from the entrance, then every cell two steps away, and so on, so the first route to reach the exit is always the shortest.',
+  },
+  {
+    key: 'astar',
+    name: 'A* Search',
+    big: 'f = g + h',
+    info: 'Knows roughly where the exit is. It always expands the open cell with the lowest f = g + h, where g is the steps walked so far and h is the Manhattan distance to the exit, ignoring walls. It still finds the shortest route, while exploring fewer cells than Dijkstra.',
+  },
+  {
+    key: 'dijkstra',
+    name: 'Dijkstra',
+    big: 'f = g',
+    info: 'Checks everything nearby first. It always expands the open cell with the fewest steps walked from the entrance (f = g), so it finds the shortest route without any idea where the exit is.',
+  },
+  {
+    key: 'greedy',
+    name: 'Greedy Best-First',
+    big: 'f = h',
+    info: 'Heads straight for the exit and ignores how far it has walked. It always expands the open cell closest to the exit (f = h). Often fast, but the route it finds can be far from the shortest.',
+  },
+  {
+    key: 'bidirectional',
+    name: 'Bidirectional BFS',
+    big: '2 queues',
+    info: 'Searches from both ends at once and meets in the middle. Two breadth-first queues take turns, one from the entrance and one from the exit, until a cell is reached by both. Each side only covers about half the distance.',
+  },
+  {
+    key: 'tremaux',
+    name: 'Trémaux',
+    big: 'chalk marks',
+    info: 'Marks every passage it walks and never takes a marked one twice. At a dead end it walks back to the last cell with an unmarked way out. It needs no map and always finds the exit.',
+  },
+  {
+    key: 'drunkmouse',
+    name: 'Drunk Mouse',
+    big: 'random walk',
+    info: 'Stumbles in a random direction every step. Gets there, eventually. Maybe. When it steps onto a cell it already walked through, the loop is cut from its route. It gives up after a move limit.',
+  },
+  {
+    key: 'wallhugger',
+    name: 'Wall Hugger',
+    big: 'no map',
+    info: 'One hand on the wall. At every cell it turns right if it can, else goes straight, else left, else turns back. It needs no map, but loops in the maze can make it walk the same corridors again. It gives up after a move limit.',
+  },
 ];
 
 function wallBetween(maze: Maze, from: number, to: number) {
@@ -84,7 +130,13 @@ function wallBetween(maze: Maze, from: number, to: number) {
 export function validate(maze: Maze, path: readonly number[]) {
   const reaches = path[0] === maze.entrance && path[path.length - 1] === maze.exit;
   const inside = path.every((cell) => cell >= 0 && cell < maze.cells.length);
-  const connected = path.length > 0 && inside && path.every((cell, position) => position === 0 || (maze.cells[path[position - 1]] & wallBetween(maze, path[position - 1], cell)) === 0);
+  const connected =
+    path.length > 0 &&
+    inside &&
+    path.every(
+      (cell, position) =>
+        position === 0 || (maze.cells[path[position - 1]] & wallBetween(maze, path[position - 1], cell)) === 0,
+    );
 
   return { reaches, connected, valid: reaches && connected };
 }
@@ -150,9 +202,14 @@ export function* replayGeneration(steps: unknown, maze: Maze): Generator<Generat
   }
 
   for (const step of steps as GenerationStep[]) {
-    const onGrid = Number.isInteger(step?.cell) && step.cell >= 0 && step.cell < maze.cells.length && OPPOSITE[step.side] !== undefined;
+    const onGrid =
+      Number.isInteger(step?.cell) &&
+      step.cell >= 0 &&
+      step.cell < maze.cells.length &&
+      OPPOSITE[step.side] !== undefined;
     const leavesGrid = onGrid && neighbour(maze, step.cell, step.side) === OUTSIDE;
-    const knownType = step?.type === 'door' ? leavesGrid : (step?.type === 'carve' || step?.type === 'open') && !leavesGrid;
+    const knownType =
+      step?.type === 'door' ? leavesGrid : (step?.type === 'carve' || step?.type === 'open') && !leavesGrid;
 
     if (!onGrid || !knownType) {
       throw new Error(`Bad step from API: ${JSON.stringify(step)}`);

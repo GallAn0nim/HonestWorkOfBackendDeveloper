@@ -17,7 +17,11 @@ export interface MetricsSnapshot {
   endpoints: EndpointMetrics[];
 }
 
-const RANGES = [{ seconds: 60, label: '1m' }, { seconds: 300, label: '5m' }, { seconds: 900, label: '15m' }];
+const RANGES = [
+  { seconds: 60, label: '1m' },
+  { seconds: 300, label: '5m' },
+  { seconds: 900, label: '15m' },
+];
 const CHART = { height: 150, left: 34, right: 68, top: 14, bottom: 24 };
 const CHART_TICKS = 5;
 const CLOCK_TICK_PX = 80;
@@ -143,7 +147,8 @@ export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
     }));
   }
 
-  const lineThrough = (points: { x: number; y: number }[]) => points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ');
+  const lineThrough = (points: { x: number; y: number }[]) =>
+    points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ');
 
   function drawChart({ rps: series, endpoints }: MetricsSnapshot) {
     const top = niceCeiling(Math.max(MIN_CHART_RPS, ...series) * CHART_HEADROOM);
@@ -171,7 +176,8 @@ export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
   function createRow(endpoint: EndpointMetrics) {
     const row = document.createElement('tr');
     row.dataset.key = keyOf(endpoint);
-    row.innerHTML = '<td><button type="button" class="route-toggle" aria-pressed="false"><span class="dot"></span><span class="route"></span></button></td><td><span class="method"></span></td><td></td><td></td><td></td><td></td><td><span></span></td>';
+    row.innerHTML =
+      '<td><button type="button" class="route-toggle" aria-pressed="false"><span class="dot"></span><span class="route"></span></button></td><td><span class="method"></span></td><td></td><td></td><td></td><td></td><td><span></span></td>';
     row.querySelector('.route')!.textContent = endpoint.route;
     const method = row.querySelector('.method')!;
     method.textContent = endpoint.method;
@@ -273,12 +279,16 @@ export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
 
   function selectRange(seconds: number) {
     range = seconds;
-    element.querySelectorAll<HTMLButtonElement>('[data-range]').forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.range) === seconds)));
+    element
+      .querySelectorAll<HTMLButtonElement>('[data-range]')
+      .forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.range) === seconds)));
 
     onRange();
   }
 
-  element.querySelectorAll<HTMLButtonElement>('[data-range]').forEach((button) => button.addEventListener('click', () => selectRange(Number(button.dataset.range))));
+  element
+    .querySelectorAll<HTMLButtonElement>('[data-range]')
+    .forEach((button) => button.addEventListener('click', () => selectRange(Number(button.dataset.range))));
   tableBody.addEventListener('click', (event) => {
     const key = (event.target as Element).closest<HTMLElement>('tr')?.dataset.key;
 

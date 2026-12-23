@@ -47,7 +47,17 @@ const race = createRaceModule((runId) => {
   dialog.close();
 });
 
-const slots: (Module | null)[] = [null, createMaze(), createSortingEngine(), createCacheModule(), login, race, null, createQuoteModule(), observability];
+const slots: (Module | null)[] = [
+  null,
+  createMaze(),
+  createSortingEngine(),
+  createCacheModule(),
+  login,
+  race,
+  null,
+  createQuoteModule(),
+  observability,
+];
 
 const isAvailable = (index: number) => slots[index] !== null && (signedIn || slots[index] === login);
 const loginSlot = slots.indexOf(login);
@@ -185,7 +195,14 @@ function revealModules(unlocked: HTMLElement[]) {
   }
 
   signal(false);
-  unlocked.forEach((element) => element.animate([{ opacity: 0, transform: 'scale(0.92)' }, {}], { duration: FADE_MS, delay: SIGNAL_MS, easing: 'ease-out', fill: 'backwards' }));
+  unlocked.forEach((element) =>
+    element.animate([{ opacity: 0, transform: 'scale(0.92)' }, {}], {
+      duration: FADE_MS,
+      delay: SIGNAL_MS,
+      easing: 'ease-out',
+      fill: 'backwards',
+    }),
+  );
 }
 
 function lockModules() {
@@ -199,8 +216,17 @@ function lockModules() {
   signal(true);
   const fades = slots
     .filter((module): module is Module => module !== null && module !== login && !module.element.hidden)
-    .map((module) => module.element.animate([{}, { opacity: 0, transform: 'scale(0.92)' }], { duration: FADE_MS, delay: SIGNAL_MS, easing: 'ease-in', fill: 'forwards' }));
-  login.element.animate([{ opacity: 0 }, { opacity: 0, offset: locked / (locked + LOCK_FADE_MS) }, { opacity: 1 }], { duration: locked + LOCK_FADE_MS });
+    .map((module) =>
+      module.element.animate([{}, { opacity: 0, transform: 'scale(0.92)' }], {
+        duration: FADE_MS,
+        delay: SIGNAL_MS,
+        easing: 'ease-in',
+        fill: 'forwards',
+      }),
+    );
+  login.element.animate([{ opacity: 0 }, { opacity: 0, offset: locked / (locked + LOCK_FADE_MS) }, { opacity: 1 }], {
+    duration: locked + LOCK_FADE_MS,
+  });
   setTimeout(() => {
     applyAccess();
     fades.forEach((fade) => fade.cancel());
@@ -241,7 +267,9 @@ function moveLens(x: number, y: number) {
     return;
   }
 
-  const hit = slots.findIndex((_, index) => isAvailable(index) && Math.hypot(centres[index].x - lensX, centres[index].y - lensY) <= lensRadius);
+  const hit = slots.findIndex(
+    (_, index) => isAvailable(index) && Math.hypot(centres[index].x - lensX, centres[index].y - lensY) <= lensRadius,
+  );
   setActiveIndex(hit);
 }
 
@@ -349,11 +377,15 @@ addEventListener('pointerdown', (event) => {
     moveLens(event.clientX, event.clientY - TOUCH_LIFT);
   }
 });
-addEventListener('scroll', () => {
-  if (inspecting) {
-    moveLens(lens.x, lens.y);
-  }
-}, { passive: true });
+addEventListener(
+  'scroll',
+  () => {
+    if (inspecting) {
+      moveLens(lens.x, lens.y);
+    }
+  },
+  { passive: true },
+);
 
 addEventListener('keydown', (event) => {
   if (!inspecting || dialog.open || event.altKey || event.ctrlKey || event.metaKey) {

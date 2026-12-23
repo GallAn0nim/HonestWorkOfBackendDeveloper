@@ -45,18 +45,30 @@ const seats: Seat[] = Array.from({ length: CUSTOMERS }, (_, index) => ({
 
 const clients = seats.map(({ x, y }) => `<circle class="client" cx="${x}" cy="${y}" r="3"/>`).join('');
 
-const fan = (targetX: number) => ROWS.map((y) => `<path class="flow" d="M60 ${y} C86 ${y} 90 52 ${targetX} 52"/>`).join('');
+const fan = (targetX: number) =>
+  ROWS.map((y) => `<path class="flow" d="M60 ${y} C86 ${y} 90 52 ${targetX} 52"/>`).join('');
 
-const routes = (route: (seat: Seat) => string) => seats.map((seat) => `<path class="route" d="${route(seat)}"/>`).join('');
+const routes = (route: (seat: Seat) => string) =>
+  seats.map((seat) => `<path class="route" d="${route(seat)}"/>`).join('');
 
-const fanRoute = (end: string) => ({ x, y }: Seat) => `M${x} ${y} H60 C86 ${y} 90 52 ${end}`;
+const fanRoute =
+  (end: string) =>
+  ({ x, y }: Seat) =>
+    `M${x} ${y} H60 C86 ${y} 90 52 ${end}`;
 
-const slots = Array.from({ length: CHANNEL_SLOTS }, (_, index) => `<rect class="slot${index === 0 ? ' head' : ''}" x="${84 + index * 13}" y="46" width="10" height="12" rx="2"/>`).join('');
+const slots = Array.from(
+  { length: CHANNEL_SLOTS },
+  (_, index) =>
+    `<rect class="slot${index === 0 ? ' head' : ''}" x="${84 + index * 13}" y="46" width="10" height="12" rx="2"/>`,
+).join('');
 
 const icons = {
-  unsafe: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17h.01"/></svg>',
-  atomic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
-  queue: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>',
+  unsafe:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17h.01"/></svg>',
+  atomic:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
+  queue:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>',
 };
 
 const markup = `
@@ -127,11 +139,15 @@ const markup = `
     <button type="button" class="round" data-a="reset" aria-label="Reset" title="Reset">↻</button>
     <button type="button" data-a="trace" hidden>Trace in 09 ↗</button>
   </div>
-  ${helpPopovers('race', `<p>${CUSTOMERS} customers try to buy the last ${COMICS} copy of a comic at the same moment. Pick a strategy and race them to see which one sells the same copy more than once.</p>`, `
+  ${helpPopovers(
+    'race',
+    `<p>${CUSTOMERS} customers try to buy the last ${COMICS} copy of a comic at the same moment. Pick a strategy and race them to see which one sells the same copy more than once.</p>`,
+    `
     <p>Unsafe reads the stock, waits until all ${CUSTOMERS} customers have read it, then writes, so every one of them sees a copy left.</p>
     <p>Atomic decides in one PostgreSQL statement: UPDATE … WHERE "Stock" &gt; 0.</p>
     <p>Queue writes every request to a channel, then POST /api/race/queue/{id}/process drains it with one consumer.</p>
-    <p class="info-foot">Real PostgreSQL rows · every race sells a fresh comic</p>`)}`;
+    <p class="info-foot">Real PostgreSQL rows · every race sells a fresh comic</p>`,
+  )}`;
 
 export const createRaceModule = (onTrace: (runId: string) => void) => {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -182,7 +198,9 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
   }
 
   function setChannel(queued: number) {
-    slotRects.forEach((slot, index) => slot.classList.toggle('filled', index < Math.ceil((queued * CHANNEL_SLOTS) / CUSTOMERS)));
+    slotRects.forEach((slot, index) =>
+      slot.classList.toggle('filled', index < Math.ceil((queued * CHANNEL_SLOTS) / CUSTOMERS)),
+    );
     find('.channel-label').textContent = queued ? `CHANNEL (${queued})` : 'CHANNEL';
   }
 
@@ -223,7 +241,12 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
       return;
     }
 
-    setStatus(`OVERSOLD: ${result.orders} ORDERS FOR ${COMICS} COMIC`, 'OVERSOLD', 'Race condition reproduced. Inventory is inconsistent.', true);
+    setStatus(
+      `OVERSOLD: ${result.orders} ORDERS FOR ${COMICS} COMIC`,
+      'OVERSOLD',
+      'Race condition reproduced. Inventory is inconsistent.',
+      true,
+    );
   }
 
   function hop(line: SVGPathElement, current: number) {
@@ -294,7 +317,12 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
       if (current === run) {
         setChannel(queued.queued);
         setState('queued');
-        setStatus(`QUEUED ${queued.queued} ORDERS`, 'QUEUED', 'POST /api/race/queue/{id}/process starts one worker.', false);
+        setStatus(
+          `QUEUED ${queued.queued} ORDERS`,
+          'QUEUED',
+          'POST /api/race/queue/{id}/process starts one worker.',
+          false,
+        );
       }
 
       [result] = await Promise.all([api(`/api/race/queue/${queued.runId}/process`, signal, {}), flash(box, current)]);

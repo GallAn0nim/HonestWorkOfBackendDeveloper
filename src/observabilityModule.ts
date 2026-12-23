@@ -27,11 +27,15 @@ const markup = `
     ${views.map((view) => `<button type="button" data-view="${view.id}" aria-pressed="false">${view.icon}${view.label}</button>`).join('')}
   </div>${logsMarkup}${metricsMarkup}${traceMarkup}
   <div class="mod-status cell-only"><span class="status obs-live" role="status">● LIVE</span><span class="status-short" aria-hidden="true">● LIVE</span></div>
-  ${helpPopovers('obs', '<p>A live look inside the API behind this page: the logs it writes, how fast every endpoint answers and a trace of each queued race. Use the other hexes and watch them show up here.</p>', `
+  ${helpPopovers(
+    'obs',
+    '<p>A live look inside the API behind this page: the logs it writes, how fast every endpoint answers and a trace of each queued race. Use the other hexes and watch them show up here.</p>',
+    `
     <p>Logs: every ILogger entry written by the API goes through a custom logger provider into a ${MAX_ROWS}-entry in-memory buffer and streams here over Server-Sent Events.</p>
     <p>Metrics: a MeterListener reads ASP.NET Core's own http.server.request.duration histogram and aggregates it per route template.</p>
     <p>Trace: an ActivityListener records the System.Diagnostics activities of QUEUE races. Each channel message carries its enqueue ActivityContext, so the worker span continues that trace and links back to the process request.</p>
-    <p class="info-foot">Real requests from every hex · no Prometheus, no Grafana</p>`)}`;
+    <p class="info-foot">Real requests from every hex · no Prometheus, no Grafana</p>`,
+  )}`;
 
 export const createObservabilityModule = () => {
   const element = document.createElement('section');
@@ -75,11 +79,15 @@ export const createObservabilityModule = () => {
 
   function selectView(next: string) {
     view = next;
-    element.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.view === next)));
+    element
+      .querySelectorAll<HTMLButtonElement>('[data-view]')
+      .forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.view === next)));
     element.querySelectorAll<HTMLElement>('[data-panel]').forEach((panel) => {
       panel.hidden = panel.dataset.panel !== next;
     });
-    element.querySelectorAll<HTMLElement>('[data-tile]').forEach((tile) => tile.classList.toggle('selected', tile.dataset.tile === next));
+    element
+      .querySelectorAll<HTMLElement>('[data-tile]')
+      .forEach((tile) => tile.classList.toggle('selected', tile.dataset.tile === next));
     logs.settle();
 
     if (next === 'metrics') {
@@ -122,7 +130,9 @@ export const createObservabilityModule = () => {
     }
   }
 
-  element.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.addEventListener('click', () => selectView(button.dataset.view!)));
+  element
+    .querySelectorAll<HTMLButtonElement>('[data-view]')
+    .forEach((button) => button.addEventListener('click', () => selectView(button.dataset.view!)));
 
   selectView(view);
   drawHistogram([]);

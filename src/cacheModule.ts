@@ -25,7 +25,8 @@ interface Reply {
   metrics: Metrics;
 }
 
-const layer = (offset: number, y: number) => `<polygon class="layer" points="${232 + offset},${y} ${260 + offset},${y - 7} ${288 + offset},${y} ${260 + offset},${y + 7}"/>`;
+const layer = (offset: number, y: number) =>
+  `<polygon class="layer" points="${232 + offset},${y} ${260 + offset},${y - 7} ${288 + offset},${y} ${260 + offset},${y + 7}"/>`;
 
 const markup = `
   <div class="mod-head">
@@ -58,11 +59,15 @@ const markup = `
     <div><span>DB QUERIES</span><b data-k="queries">0</b></div>
   </div>
   <div class="mod-status"><span class="status" role="status"></span><span class="status-short" aria-hidden="true"></span></div>
-  ${helpPopovers('cache', '<p>Shows how a cache takes load off a database. Send requests slowly and every answer comes from PostgreSQL. Send 4 or more per second, or a burst, and the API switches to an in-memory cache. Watch the latency and the DB query count.</p>', `
+  ${helpPopovers(
+    'cache',
+    '<p>Shows how a cache takes load off a database. Send requests slowly and every answer comes from PostgreSQL. Send 4 or more per second, or a burst, and the API switches to an in-memory cache. Watch the latency and the DB query count.</p>',
+    `
     <p>Every request runs a sales report in PostgreSQL: orders joined with products and categories, grouped and summed.</p>
     <p>The API counts requests per second for your session. From 4 per second it serves the report through .NET HybridCache, in memory only, for 30 seconds, so only a cache miss touches the database.</p>
     <p>At most 4 queries hit the database at once, and an idle session is dropped after 2 minutes.</p>
-    <p class="info-foot">Real PostgreSQL queries · latency measured by the API</p>`)}`;
+    <p class="info-foot">Real PostgreSQL queries · latency measured by the API</p>`,
+  )}`;
 
 export const createCacheModule = () => {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -174,7 +179,11 @@ export const createCacheModule = () => {
     }
 
     layers.forEach((item, index) => {
-      item.animate([{ stroke: PULSE_COLOR, filter: 'drop-shadow(0 0 6px rgba(178, 241, 140, 0.9))' }, {}], { duration: 450, delay: index * 90, fill: 'backwards' });
+      item.animate([{ stroke: PULSE_COLOR, filter: 'drop-shadow(0 0 6px rgba(178, 241, 140, 0.9))' }, {}], {
+        duration: 450,
+        delay: index * 90,
+        fill: 'backwards',
+      });
     });
   }
 

@@ -80,7 +80,13 @@ export function statusOf({ worker }: Journey): TraceStatus {
 
 export function barsOf({ customer, request, enqueue, processRequest, worker, database }: Journey): Bar[] {
   const spanBar = (span: TraceSpan, label: string, depth: number): Bar => ({
-    label, source: span.source, depth, start: epochMs(span.start), durationMs: span.durationMs, kind: 'span', failed: span.failed,
+    label,
+    source: span.source,
+    depth,
+    start: epochMs(span.start),
+    durationMs: span.durationMs,
+    kind: 'span',
+    failed: span.failed,
   });
   const bars: Bar[] = [];
 
@@ -93,7 +99,14 @@ export function barsOf({ customer, request, enqueue, processRequest, worker, dat
   }
 
   if (worker?.queueWaitMs !== undefined) {
-    bars.push({ label: 'queue wait', source: 'QUEUE', depth: 1, start: epochMs(worker.start) - worker.queueWaitMs, durationMs: worker.queueWaitMs, kind: 'wait' });
+    bars.push({
+      label: 'queue wait',
+      source: 'QUEUE',
+      depth: 1,
+      start: epochMs(worker.start) - worker.queueWaitMs,
+      durationMs: worker.queueWaitMs,
+      kind: 'wait',
+    });
   }
 
   if (processRequest) {
@@ -107,7 +120,14 @@ export function barsOf({ customer, request, enqueue, processRequest, worker, dat
   bars.push(...database.map((span) => spanBar(span, span.name, 2)));
 
   if (worker?.durationMs !== undefined && worker.outcome) {
-    bars.push({ label: `outcome: ${worker.outcome.replaceAll('_', ' ')}`, source: 'WORKER', depth: 2, start: epochMs(worker.start) + worker.durationMs, kind: 'outcome', tone: worker.outcome === PURCHASED ? 'ok' : 'warn' });
+    bars.push({
+      label: `outcome: ${worker.outcome.replaceAll('_', ' ')}`,
+      source: 'WORKER',
+      depth: 2,
+      start: epochMs(worker.start) + worker.durationMs,
+      kind: 'outcome',
+      tone: worker.outcome === PURCHASED ? 'ok' : 'warn',
+    });
   }
 
   return bars;

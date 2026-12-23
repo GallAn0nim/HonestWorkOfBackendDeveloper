@@ -45,7 +45,12 @@ const ENDINGS = {
 } as const;
 type Ending = { text: string; short: string; result: string };
 
-export function advance<Step>(steps: Generator<Step>, onStep: (step: Step) => void, state: { steps: number }, budget = STEP_BUDGET): 'step' | 'done' | 'budget' {
+export function advance<Step>(
+  steps: Generator<Step>,
+  onStep: (step: Step) => void,
+  state: { steps: number },
+  budget = STEP_BUDGET,
+): 'step' | 'done' | 'budget' {
   const next = steps.next();
 
   if (next.done) {
@@ -126,7 +131,11 @@ function loadSteps<Step>(run: Run<Step>) {
       console.error(error);
       const failure = failureText(error);
 
-      return { steps: null, failure, source: failure === UNREACHABLE ? 'The .NET API is unreachable.' : 'The .NET API did not return a usable run.' };
+      return {
+        steps: null,
+        failure,
+        source: failure === UNREACHABLE ? 'The .NET API is unreachable.' : 'The .NET API did not return a usable run.',
+      };
     },
   );
 }
@@ -143,7 +152,8 @@ export const helpButtons = (id: string, label: string) => `
     <button type="button" class="round tech-btn" popovertarget="${id}-info" aria-label="How ${label} works">t</button>
   </span>`;
 
-export const helpPopovers = (id: string, about: string, tech: string) => helpPopover(`${id}-about`, about) + helpPopover(`${id}-info`, tech);
+export const helpPopovers = (id: string, about: string, tech: string) =>
+  helpPopover(`${id}-about`, about) + helpPopover(`${id}-info`, tech);
 
 export const speedControl = `
   <div class="speed open-only" role="group" aria-label="Animation speed">
@@ -194,11 +204,15 @@ const frame = (spec: ModuleSpec<unknown>) => `
     <button type="button" data-a="again">Run another</button>
   </div>
   ${speedControl}
-  ${helpPopovers(spec.id, `<p>${spec.about}</p>`, `
+  ${helpPopovers(
+    spec.id,
+    `<p>${spec.about}</p>`,
+    `
     <p>${spec.tech}</p>
     <p class="info-text"></p>
     <p class="info-src"></p>
-    <p class="info-foot">Real operations · playback speed is not a benchmark</p>`)}`;
+    <p class="info-foot">Real operations · playback speed is not a benchmark</p>`,
+  )}`;
 
 export function createModule<Step>(spec: ModuleSpec<Step>) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -302,7 +316,11 @@ export function createModule<Step>(spec: ModuleSpec<Step>) {
       if (outcome === 'done') {
         const verdict = run.check();
         detail = verdict.detail;
-        finish(verdict.valid ? { ...ENDINGS.valid, text: spec.success } : { ...ENDINGS.failed, text: spec.failure ?? ENDINGS.failed.text });
+        finish(
+          verdict.valid
+            ? { ...ENDINGS.valid, text: spec.success }
+            : { ...ENDINGS.failed, text: spec.failure ?? ENDINGS.failed.text },
+        );
       }
     } catch (error) {
       console.error(error);
@@ -362,12 +380,13 @@ export function createModule<Step>(spec: ModuleSpec<Step>) {
     sync();
   }
 
-  const whenReady = (action: () => void) => ready().then((sameRun) => {
-    if (sameRun) {
-      action();
-      render();
-    }
-  });
+  const whenReady = (action: () => void) =>
+    ready().then((sameRun) => {
+      if (sameRun) {
+        action();
+        render();
+      }
+    });
 
   element.addEventListener('click', (event) => {
     const action = (event.target as HTMLElement).closest<HTMLElement>('[data-a]')?.dataset.a;

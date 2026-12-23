@@ -48,12 +48,16 @@ export function honeycomb(hexes: HTMLElement[], source: number): Honeycomb {
     return groups.length - 1;
   };
 
-  const corners = hexes.map((hex) => (hex.hidden ? [] : HEX_VERTICES.map((_, vertex) => groupOf(vertexOf(hex, vertex)))));
-  corners.forEach((ids) => ids.forEach((id, vertex) => {
-    const next = ids[(vertex + 1) % ids.length];
-    links[id].add(next);
-    links[next].add(id);
-  }));
+  const corners = hexes.map((hex) =>
+    hex.hidden ? [] : HEX_VERTICES.map((_, vertex) => groupOf(vertexOf(hex, vertex))),
+  );
+  corners.forEach((ids) =>
+    ids.forEach((id, vertex) => {
+      const next = ids[(vertex + 1) % ids.length];
+      links[id].add(next);
+      links[next].add(id);
+    }),
+  );
   const points = groups.map((group) => ({
     x: group.reduce((sum, point) => sum + point.x, 0) / group.length,
     y: group.reduce((sum, point) => sum + point.y, 0) / group.length,

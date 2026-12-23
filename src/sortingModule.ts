@@ -56,9 +56,16 @@ export const createSortingEngine = () =>
         check() {
           const verdict = validate(input, items);
 
-          return { valid: verdict.valid, detail: `ORDERED: ${yesNo(verdict.ordered)} · VALUES PRESERVED: ${yesNo(verdict.preserved)}` };
+          return {
+            valid: verdict.valid,
+            detail: `ORDERED: ${yesNo(verdict.ordered)} · VALUES PRESERVED: ${yesNo(verdict.preserved)}`,
+          };
         },
-        counters: () => [String(compares), String(writes), input.length ? `${items.filter((value) => value !== null).length} / ${ITEM_COUNT}` : '—'],
+        counters: () => [
+          String(compares),
+          String(writes),
+          input.length ? `${items.filter((value) => value !== null).length} / ${ITEM_COUNT}` : '—',
+        ],
         draw() {
           bars.forEach((bar, index) => {
             const value = items[index];

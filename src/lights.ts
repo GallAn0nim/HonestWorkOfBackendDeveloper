@@ -20,7 +20,13 @@ export function createLights(comb: HTMLElement, grid: () => Honeycomb, signal: (
   const edgeStrokes = document.createElement('canvas');
   const strokes = edgeStrokes.getContext('2d')!;
 
-  function strokeEdges(points: Point[], edges: Edge[], brightness: (index: number) => number, width: number, reach: number) {
+  function strokeEdges(
+    points: Point[],
+    edges: Edge[],
+    brightness: (index: number) => number,
+    width: number,
+    reach: number,
+  ) {
     edgeStrokes.width = lightsCanvas.width;
     edgeStrokes.height = lightsCanvas.height;
     strokes.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, reach * devicePixelRatio, reach * devicePixelRatio);

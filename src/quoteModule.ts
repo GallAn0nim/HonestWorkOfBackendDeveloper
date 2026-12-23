@@ -17,9 +17,13 @@ const markup = `
   <blockquote class="quote"></blockquote>
   <div class="mod-actions open-only"><button type="button" class="next-quote">Show another</button></div>
   <div class="mod-status"><span class="status" role="status"></span></div>
-  ${helpPopovers('quote', '<p>A short break between the serious hexes. A random quote about the life of a developer, a new one every few seconds. Click the quote or Show another to skip ahead.</p>', `
+  ${helpPopovers(
+    'quote',
+    '<p>A short break between the serious hexes. A random quote about the life of a developer, a new one every few seconds. Click the quote or Show another to skip ahead.</p>',
+    `
     <p>GET /api/quotes/random picks one row from PostgreSQL in random order and skips the quote you are reading, so you never get the same one twice in a row.</p>
-    <p class="info-foot">Real PostgreSQL rows · no hardcoded list on the page</p>`)}`;
+    <p class="info-foot">Real PostgreSQL rows · no hardcoded list on the page</p>`,
+  )}`;
 
 export const createQuoteModule = () => {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -77,7 +81,12 @@ export const createQuoteModule = () => {
     const query = current ? `?except=${current.id}` : '';
 
     try {
-      show(await api(`/api/quotes/random${query}`, AbortSignal.any([controller.signal, AbortSignal.timeout(API_TIMEOUT_MS)])));
+      show(
+        await api(
+          `/api/quotes/random${query}`,
+          AbortSignal.any([controller.signal, AbortSignal.timeout(API_TIMEOUT_MS)]),
+        ),
+      );
     } catch (error) {
       if (controller.signal.aborted) {
         return;

@@ -1,0 +1,8 @@
+api
+dist
+package-lock.json
+*.md
+.claude
+test-results
+playwright-report
+docker-compose.yml
