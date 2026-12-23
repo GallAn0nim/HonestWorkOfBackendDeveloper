@@ -1207,6 +1207,35 @@ test.describe('Light bulb', () => {
     await expect(page.locator('.mod-race .race-flow')).toHaveAttribute('data-state', 'oversold');
   });
 
+  test('with the light on an open race hex races only when asked and keeps the result', async ({ page }) => {
+    const longerThanOneLoop = 3500;
+    let races = 0;
+    page.on('request', (request) => {
+      if (/\/api\/race\/(unsafe|atomic)$/.test(request.url())) {
+        races++;
+      }
+    });
+    await page.goto('/');
+    await page.keyboard.press('Control+Alt+Shift+KeyO');
+    await page.locator('.bulb-btn').click();
+    await expect.poll(() => races).toBeGreaterThan(0);
+    await openByKeyboard(page, 'Limited Edition Comics');
+    await expect(page.locator('dialog .status')).toHaveText('READY');
+    races = 0;
+    await sleep(longerThanOneLoop);
+    expect(races).toBe(0);
+
+    await page.getByRole('button', { name: 'ATOMIC' }).click();
+    await page.getByRole('button', { name: 'Race ×20' }).click();
+    await expect(page.locator('dialog .status')).toHaveText('CONSISTENT');
+    await sleep(longerThanOneLoop);
+    await expect(page.locator('dialog .status')).toHaveText('CONSISTENT');
+    expect(races).toBe(1);
+
+    await closeHex(page);
+    await expect.poll(() => races).toBeGreaterThan(1);
+  });
+
   test('signing out with the light on leaves no hex marked as failed', async ({ page }) => {
     await page.goto('/');
     await page.keyboard.press('Control+Alt+Shift+KeyO');

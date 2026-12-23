@@ -2,6 +2,7 @@ import { api } from '@/shared/api';
 import { failureText } from '@/shared/failureText';
 import { helpButtons, helpPopovers } from '@/shared/help';
 import { findIn } from '@/shared/lookups';
+import { addDot, moveDot, PULSE } from '@/shared/movingDot';
 import { createSettingsLoader, setting, showSettings } from '@/shared/settings';
 import './cache.css';
 
@@ -10,8 +11,6 @@ const AUTO_SEND_MS = 1000;
 const HOP_MS = 280;
 const BURST_SIZE = 5;
 const SECONDS_PER_MINUTE = 60;
-const PULSE_COLOR = '#eaffdc';
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const SOURCE_LINE = 'M40 70 L146 70';
 const POSTGRESQL_LINE = 'M154 70 C190 70 200 32 232 32';
@@ -108,7 +107,7 @@ export function createCacheModule() {
   const sourceLine = find<SVGPathElement>('.line-source');
   const postgresqlLine = find<SVGPathElement>('.line-postgresql');
   const cacheLine = find<SVGPathElement>('.line-cache');
-  const particles = find<SVGGElement>('.particles');
+  const dots = find<SVGGElement>('.particles');
   const layers = [...element.querySelectorAll<SVGElement>('.layer')];
   const status = find('.status');
   const statusShort = find('.status-short');
@@ -177,31 +176,10 @@ export function createCacheModule() {
     setStatus(failureText(error), true);
   }
 
-  function hop(particle: SVGCircleElement, line: SVGPathElement) {
-    if (reducedMotion.matches) {
-      return Promise.resolve();
+  async function hop(dot: SVGCircleElement, line: SVGPathElement) {
+    if (!reducedMotion.matches) {
+      await moveDot({ dot, line, durationMs: HOP_MS });
     }
-
-    return new Promise<void>((resolve) => {
-      const length = line.getTotalLength();
-      const startedAt = performance.now();
-
-      function frame(now: number) {
-        const progress = Math.min(1, (now - startedAt) / HOP_MS);
-        const point = line.getPointAtLength(progress * length);
-        particle.setAttribute('cx', String(point.x));
-        particle.setAttribute('cy', String(point.y));
-
-        if (progress < 1) {
-          requestAnimationFrame(frame);
-          return;
-        }
-
-        resolve();
-      }
-
-      requestAnimationFrame(frame);
-    });
   }
 
   function pulse() {
@@ -210,7 +188,7 @@ export function createCacheModule() {
     }
 
     layers.forEach((item, index) => {
-      item.animate([{ stroke: PULSE_COLOR, filter: 'drop-shadow(0 0 6px rgba(178, 241, 140, 0.9))' }, {}], {
+      item.animate(PULSE, {
         duration: 450,
         delay: index * 90,
         fill: 'backwards',
@@ -219,24 +197,19 @@ export function createCacheModule() {
   }
 
   async function send() {
-    const particle = document.createElementNS(SVG_NS, 'circle');
-    particle.setAttribute('r', '2.5');
-    particle.setAttribute('cx', '40');
-    particle.setAttribute('cy', '70');
-    particle.classList.add('particle');
-    particles.append(particle);
+    const dot = addDot(dots, sourceLine);
     const session = sessionId;
     const reply = api<Reply>(`/api/cache/${session}/requests`, AbortSignal.timeout(API_TIMEOUT_MS), {});
 
     try {
-      const [, body] = await Promise.all([hop(particle, sourceLine), reply]);
+      const [, body] = await Promise.all([hop(dot, sourceLine), reply]);
 
       if (session !== sessionId) {
         return;
       }
 
       showReply(body);
-      await hop(particle, body.source === 'cache' ? cacheLine : postgresqlLine);
+      await hop(dot, body.source === 'cache' ? cacheLine : postgresqlLine);
 
       if (body.cacheStatus === 'hit') {
         pulse();
@@ -244,7 +217,7 @@ export function createCacheModule() {
     } catch (error) {
       fail(error);
     } finally {
-      particle.remove();
+      dot.remove();
     }
   }
 
