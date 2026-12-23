@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { boxOf, inspect, mazeHex, signIn, textOf, textProblems } from './helpers';
+import { boxOf, inspect, mazeHex, moduleOf, signIn, statusOf, textOf, textProblems } from './helpers';
 
 test.beforeEach(signIn);
 
@@ -7,7 +7,7 @@ test.describe('Maze', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
   function maze(page: Page) {
-    return page.locator('.mod-maze');
+    return moduleOf(page, 'Maze');
   }
 
   async function counter(page: Page, key: string) {
@@ -26,12 +26,12 @@ test.describe('Maze', () => {
 
     for (let i = 0; i < 150 && seen.size < 9; i++) {
       await page.getByRole('button', { name: 'Finish run' }).click();
-      await expect(maze(page).locator('.status')).toHaveText(/^(✓ PATH FOUND|✕ FAILED)$/);
+      await expect(statusOf(maze(page))).toHaveText(/^(✓ PATH FOUND|✕ FAILED)$/);
       await expect(maze(page).locator('.info-src')).toHaveText('Ran on the .NET API.');
       const algorithm = await textOf(maze(page).locator('.alg'));
       expect(await counter(page, 'p')).toBeGreaterThan(0);
 
-      if ((await maze(page).locator('.status').textContent()) === '✕ FAILED') {
+      if ((await statusOf(maze(page)).textContent()) === '✕ FAILED') {
         expect(mayGiveUp, algorithm).toContain(algorithm);
         await expect(maze(page).locator('.detail')).toHaveText(
           'MAZE BUILT: YES · REACHES GOAL: NO · PATH CONNECTED: YES',
@@ -136,9 +136,9 @@ test.describe('Maze', () => {
     await expect(maze(page).locator('.solve-maze :is(.entrance, .exit)')).toHaveCount(2);
     await expect(page.getByRole('button', { name: 'Finish maze' })).toBeDisabled();
     expect(await counter(page, 'v')).toBe(0);
-    await expect(maze(page).locator('.status')).toHaveText('PAUSED');
+    await expect(statusOf(maze(page))).toHaveText('PAUSED');
     await page.getByRole('button', { name: 'Finish run' }).click();
-    await expect(maze(page).locator('.status')).toHaveText(/^(✓ PATH FOUND|✕ FAILED)$/);
+    await expect(statusOf(maze(page))).toHaveText(/^(✓ PATH FOUND|✕ FAILED)$/);
     await page.getByRole('button', { name: 'Run another' }).click();
     await expect(page.getByRole('button', { name: 'Finish maze' })).toBeDisabled();
   });
@@ -149,7 +149,7 @@ test.describe('Maze', () => {
     await inspect(page);
     await mazeHex(page).click();
     await page.getByRole('button', { name: 'Finish run' }).click();
-    await expect(maze(page).locator('.status')).toHaveText('✕ API UNREACHABLE');
+    await expect(statusOf(maze(page))).toHaveText('✕ API UNREACHABLE');
     await expect(maze(page).locator('.info-src')).toHaveText('The .NET API is unreachable.');
   });
 
@@ -158,16 +158,14 @@ test.describe('Maze', () => {
     await inspect(page);
     await mazeHex(page).click();
     await page.getByRole('button', { name: 'Race', exact: true }).click();
-    const picks = maze(page).locator('.race-picks button');
+    const picks = maze(page).getByRole('group', { name: 'Pick the winner' }).getByRole('button');
     await expect(picks).toHaveCount(5);
     await expect(maze(page).locator('.race-maze :is(.entrance, .exit)')).toHaveCount(2);
     await expect(maze(page).locator('.solve-maze')).toBeHidden();
 
     await picks.first().click();
-    await expect(maze(page).locator('.race-status')).toHaveText(
-      /^(✓ You guessed it! |✕ ).+ (won|tied) in \d+ steps\.$/,
-    );
-    expect(await maze(page).locator('.race-picks button[data-won]').count()).toBeGreaterThan(0);
+    await expect(statusOf(maze(page))).toHaveText(/^(✓ You guessed it! |✕ ).+ (won|tied) in \d+ steps\.$/);
+    expect(await picks.and(page.locator('[data-won]')).count()).toBeGreaterThan(0);
     const guessedWinner = (await picks.first().getAttribute('data-won')) !== null;
     await expect(picks.first()).toHaveAttribute('data-verdict', guessedWinner ? 'right' : 'wrong');
     await expect(maze(page).locator('.race-maze .route').first()).toBeVisible();
@@ -188,7 +186,7 @@ test.describe('Maze', () => {
 
     await expect(mazeHex(page)).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.locator('dialog.open-hex')).toHaveAttribute('aria-label', 'Maze');
+    await expect(page.getByRole('dialog', { name: 'Maze' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(mazeHex(page)).toBeFocused();
   });
@@ -241,7 +239,7 @@ test.describe('Maze', () => {
     await inspect(page);
     await mazeHex(page).click();
     await page.getByRole('button', { name: 'Finish run' }).click();
-    await expect(page.locator('.mod-maze .mod-status .status')).toHaveText('✓ PATH FOUND');
+    await expect(statusOf(maze(page))).toHaveText('✓ PATH FOUND');
     await expect(page.locator('.solve-maze span')).toHaveCount(4);
     await expect(page.locator('.solve-maze svg')).toHaveAttribute('viewBox', '0 0 2 2');
   });

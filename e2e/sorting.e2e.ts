@@ -1,14 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
-import { boxOf, inspect, signIn, sleep, sortHex, textOf } from './helpers';
+import { boxOf, inspect, moduleOf, openHex, signIn, sleep, sortHex, statusOf, textOf } from './helpers';
 
 test.beforeEach(signIn);
 
+function sorting(page: Page) {
+  return moduleOf(page, 'Sorting Engine');
+}
+
+function sortStatus(page: Page) {
+  return statusOf(sorting(page));
+}
+
 function status(page: Page) {
-  return page.locator('.mod-sort .status').textContent();
+  return sortStatus(page).textContent();
 }
 
 async function compares(page: Page) {
-  return Number(await page.locator('.mod-sort [data-k=c]').textContent());
+  return Number(await sorting(page).locator('[data-k=c]').textContent());
 }
 
 async function hexCentre(page: Page) {
@@ -20,13 +28,13 @@ async function hexCentre(page: Page) {
 const FINISHED = /VALID SORT|CONTRACT FAILED|STOPPED/;
 
 async function finishRun(page: Page, algorithm: string) {
-  for (let i = 0; i < 150 && (await page.locator('.mod-sort .alg').textContent()) !== algorithm; i++) {
+  for (let i = 0; i < 150 && (await sorting(page).locator('.alg').textContent()) !== algorithm; i++) {
     await page.getByRole('button', { name: 'Run another' }).click();
   }
 
-  await expect(page.locator('.mod-sort .alg')).toHaveText(algorithm);
+  await expect(sorting(page).locator('.alg')).toHaveText(algorithm);
   await page.getByRole('button', { name: 'Run to end' }).click();
-  await expect(page.locator('.mod-sort .status')).toHaveText(FINISHED);
+  await expect(sortStatus(page)).toHaveText(FINISHED);
 }
 
 test('5. No timers before the first inspection or after it ends', async ({ page }) => {
@@ -51,15 +59,15 @@ test('6. Leaving the module pauses it; returning resumes the same run', async ({
   const centre = await hexCentre(page);
   await page.mouse.move(centre.x, centre.y);
   await page.waitForTimeout(600);
-  const algorithm = await textOf(page.locator('.mod-sort .alg'));
+  const algorithm = await textOf(sorting(page).locator('.alg'));
   await page.mouse.move(20, 20);
-  await expect(page.locator('.mod-sort .status')).toHaveText('PAUSED');
+  await expect(sortStatus(page)).toHaveText('PAUSED');
   const paused = await compares(page);
   await page.waitForTimeout(600);
   expect(await compares(page)).toBe(paused);
   await page.mouse.move(centre.x, centre.y);
-  await expect(page.locator('.mod-sort .alg')).toHaveText(algorithm);
-  await expect(page.locator('.mod-sort .status')).toHaveText('● RUNNING');
+  await expect(sorting(page).locator('.alg')).toHaveText(algorithm);
+  await expect(sortStatus(page)).toHaveText('● RUNNING');
   await expect.poll(() => compares(page)).toBeGreaterThan(paused);
 });
 
@@ -73,10 +81,10 @@ test.describe('7/11. results and reduced motion', () => {
     expect(await status(page)).toBe('IDLE');
     await sortHex(page).click();
     await page.getByRole('button', { name: 'Step', exact: true }).click();
-    await expect(page.locator('.mod-sort .status')).toHaveText('PAUSED');
-    expect((await compares(page)) + Number(await page.locator('.mod-sort [data-k=w]').textContent())).toBe(1);
+    await expect(sortStatus(page)).toHaveText('PAUSED');
+    expect((await compares(page)) + Number(await sorting(page).locator('[data-k=w]').textContent())).toBe(1);
     await page.getByRole('button', { name: 'Run to end' }).click();
-    await expect(page.locator('.mod-sort .status')).toHaveText(FINISHED);
+    await expect(sortStatus(page)).toHaveText(FINISHED);
   });
 
   for (const algorithm of ['Bubble Sort', 'Merge Sort']) {
@@ -85,9 +93,9 @@ test.describe('7/11. results and reduced motion', () => {
       await inspect(page);
       await sortHex(page).click();
       await finishRun(page, algorithm);
-      await expect(page.locator('.mod-sort .status')).toHaveText('✓ VALID SORT');
-      await expect(page.locator('.mod-sort .detail')).toHaveText('ORDERED: YES · VALUES PRESERVED: YES');
-      await expect(page.locator('.mod-sort [data-k=n]')).toHaveText('12 / 12');
+      await expect(sortStatus(page)).toHaveText('✓ VALID SORT');
+      await expect(sorting(page).locator('.detail')).toHaveText('ORDERED: YES · VALUES PRESERVED: YES');
+      await expect(sorting(page).locator('[data-k=n]')).toHaveText('12 / 12');
     });
   }
 
@@ -96,7 +104,7 @@ test.describe('7/11. results and reduced motion', () => {
     await inspect(page);
     await sortHex(page).click();
     await finishRun(page, 'Bogo Sort');
-    await expect(page.locator('.mod-sort .status')).toHaveText('STOPPED: budget');
+    await expect(sortStatus(page)).toHaveText('STOPPED: budget');
   });
 
   test('7. Purge Sort ends in ✓ VALID SORT with removed values marked', async ({ page }) => {
@@ -107,20 +115,20 @@ test.describe('7/11. results and reduced motion', () => {
     for (let i = 0; i < 5; i++) {
       await finishRun(page, 'Purge Sort');
 
-      if ((await textOf(page.locator('.mod-sort .detail'))).endsWith('PRESERVED: NO')) {
+      if ((await textOf(sorting(page).locator('.detail'))).endsWith('PRESERVED: NO')) {
         break;
       }
 
       await page.getByRole('button', { name: 'Run another' }).click();
     }
 
-    await expect(page.locator('.mod-sort .status')).toHaveText('✓ VALID SORT');
-    await expect(page.locator('.mod-sort .detail')).toHaveText('ORDERED: YES · VALUES PRESERVED: NO');
-    const removed = await page.locator('.mod-sort .bars span.removed').count();
+    await expect(sortStatus(page)).toHaveText('✓ VALID SORT');
+    await expect(sorting(page).locator('.detail')).toHaveText('ORDERED: YES · VALUES PRESERVED: NO');
+    const removed = await sorting(page).locator('.bars span.removed').count();
     expect(removed).toBeGreaterThan(0);
-    await expect(page.locator('.mod-sort .marks span', { hasText: '✕' })).toHaveCount(removed);
-    await expect(page.locator('.mod-sort .bars span')).toHaveCount(12);
-    await expect(page.locator('.mod-sort [data-k=n]')).toHaveText(`${12 - removed} / 12`);
+    await expect(sorting(page).locator('.marks span', { hasText: '✕' })).toHaveCount(removed);
+    await expect(sorting(page).locator('.bars span')).toHaveCount(12);
+    await expect(sorting(page).locator('[data-k=n]')).toHaveText(`${12 - removed} / 12`);
   });
 });
 
@@ -130,7 +138,7 @@ test.describe('.NET API', () => {
   async function openInfoAfterRun(page: Page) {
     await sortHex(page).click();
     await page.getByRole('button', { name: 'Run to end' }).click();
-    await expect(page.locator('.mod-sort .status')).toHaveText(FINISHED);
+    await expect(sortStatus(page)).toHaveText(FINISHED);
     await page.getByRole('button', { name: /^About / }).click();
   }
 
@@ -152,7 +160,7 @@ test.describe('.NET API', () => {
     expect(calls).toHaveLength(0);
     await inspect(page);
     await openInfoAfterRun(page);
-    await expect(page.locator('.mod-sort .info-src')).toHaveText('Ran on the .NET API.');
+    await expect(sorting(page).locator('.info-src')).toHaveText('Ran on the .NET API.');
     expect(calls).toHaveLength(2);
     expect(calls[0]).toBe('GET /api/sort/random ');
     expect(calls[1]).toMatch(/^POST \/api\/sort /);
@@ -198,12 +206,12 @@ test.describe('.NET API', () => {
     await page.getByRole('button', { name: 'Run to end' }).click();
     await page.getByRole('button', { name: 'Run another' }).click();
     await page.getByRole('button', { name: 'Run to end' }).click();
-    await expect(page.locator('.mod-sort .status')).toHaveText(FINISHED);
+    await expect(sortStatus(page)).toHaveText(FINISHED);
 
     function snapshot() {
       return Promise.all(
         ['.status', '.detail', '[data-k=c]', '[data-k=w]', '[data-k=n]'].map((selector) =>
-          page.locator(`.mod-sort ${selector}`).textContent(),
+          sorting(page).locator(selector).textContent(),
         ),
       );
     }
@@ -227,9 +235,9 @@ test.describe('.NET API', () => {
     await sortHex(page).click();
     const startedAt = Date.now();
     await page.getByRole('button', { name: 'Run to end' }).click();
-    await expect(page.locator('.mod-sort .status')).toHaveText('✕ API UNREACHABLE', { timeout: 6000 });
+    await expect(sortStatus(page)).toHaveText('✕ API UNREACHABLE', { timeout: 6000 });
     expect(Date.now() - startedAt).toBeLessThan(2800);
-    await expect(page.locator('.mod-sort .info-src')).toHaveText('The .NET API is unreachable.');
+    await expect(sorting(page).locator('.info-src')).toHaveText('The .NET API is unreachable.');
   });
 
   test('when the API is unreachable the run says so instead of sorting', async ({ page }) => {
@@ -238,9 +246,9 @@ test.describe('.NET API', () => {
     await inspect(page);
     await sortHex(page).click();
     await page.getByRole('button', { name: 'Run to end' }).click();
-    await expect(page.locator('.mod-sort .status')).toHaveText('✕ API UNREACHABLE');
+    await expect(sortStatus(page)).toHaveText('✕ API UNREACHABLE');
     await page.getByRole('button', { name: /^About / }).click();
-    await expect(page.locator('.mod-sort .info-src')).toHaveText('The .NET API is unreachable.');
+    await expect(sorting(page).locator('.info-src')).toHaveText('The .NET API is unreachable.');
   });
 
   test('a malformed API answer shows ✕ ERROR instead of a wrong result', async ({ page }) => {
@@ -251,7 +259,7 @@ test.describe('.NET API', () => {
     await inspect(page);
     await sortHex(page).click();
     await page.getByRole('button', { name: 'Run to end' }).click();
-    await expect(page.locator('.mod-sort .status')).toHaveText('✕ ERROR');
+    await expect(sortStatus(page)).toHaveText('✕ ERROR');
   });
 });
 
@@ -259,20 +267,20 @@ test('Speed buttons change the playback speed between 0.25x and 8x', async ({ pa
   await page.goto('/');
   await inspect(page);
   await sortHex(page).click();
-  const speed = page.locator('dialog .mod-sort .speed');
-  await expect(speed.locator('output')).toHaveText('1×');
+  const speed = openHex(page).getByRole('group', { name: 'Animation speed' });
+  await expect(speed.getByRole('status')).toHaveText('1×');
 
   for (let i = 0; i < 3; i++) {
     await speed.getByRole('button', { name: 'Faster' }).click();
   }
 
-  await expect(speed.locator('output')).toHaveText('8×');
+  await expect(speed.getByRole('status')).toHaveText('8×');
   await expect(speed.getByRole('button', { name: 'Faster' })).toBeDisabled();
 
   for (let i = 0; i < 5; i++) {
     await speed.getByRole('button', { name: 'Slower' }).click();
   }
 
-  await expect(speed.locator('output')).toHaveText('0.25×');
+  await expect(speed.getByRole('status')).toHaveText('0.25×');
   await expect(speed.getByRole('button', { name: 'Slower' })).toBeDisabled();
 });

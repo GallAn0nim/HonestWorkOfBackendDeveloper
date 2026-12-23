@@ -1,10 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeHex, inspect, MODULE_NAMES, openByKeyboard, signIn, textProblems } from './helpers';
+import {
+  closeHex,
+  hexButton,
+  inspect,
+  MODULE_NAMES,
+  openByKeyboard,
+  openHex,
+  signIn,
+  statusOf,
+  textProblems,
+} from './helpers';
 
 test.beforeEach(signIn);
 
 async function layoutProblems(page: Page) {
-  return page.locator('dialog.open-hex').evaluate((dialog) => {
+  return openHex(page).evaluate((dialog) => {
     const hexagon = dialog.querySelector('.hex.big');
     const module = dialog.querySelector('.mod');
 
@@ -61,12 +71,15 @@ for (const size of [
       test(`${name} fits the hexagon and is readable`, async ({ page }) => {
         await page.goto('/');
         await inspect(page);
-        await page.locator(`.hex[aria-label="Open ${name}"]`).focus();
+        await hexButton(page, name).focus();
         await page.waitForTimeout(400);
         expect(await textProblems(page)).toEqual([]);
         await page.keyboard.press('Enter');
-        await expect(page.locator('dialog.open-hex')).toBeVisible();
-        const tabs = await page.locator('dialog :is(.obs-tabs, .maze-tabs, .race-modes) button').all();
+        await expect(openHex(page)).toBeVisible();
+        const tabs = await openHex(page)
+          .getByRole('group', { name: /^(View|Strategy)$/ })
+          .getByRole('button')
+          .all();
 
         for (const tab of tabs.length ? tabs : [page.locator('dialog .mod-head')]) {
           await tab.click();
@@ -86,10 +99,12 @@ test('Enter and Space open the help of every hex', async ({ page }) => {
     await openByKeyboard(page, name);
 
     for (const key of ['Enter', 'Space']) {
-      await page.locator('dialog .info-btn').focus();
+      await openHex(page)
+        .getByRole('button', { name: /^About / })
+        .focus();
       await page.keyboard.press(key);
       await expect(page.locator('dialog .info:popover-open')).toHaveCount(1);
-      await page.locator('dialog .info:popover-open .round').click();
+      await openHex(page).getByRole('button', { name: 'Close info' }).click();
       await expect(page.locator('dialog .info:popover-open')).toHaveCount(0);
     }
 
@@ -111,8 +126,8 @@ test('A rate limit is named as a rate limit in every hex behind the login', asyn
       await page.getByRole('button', { name: 'Race ×20' }).click();
     }
 
-    await expect(page.locator('dialog .status')).toHaveText('✕ TOO MANY REQUESTS: WAIT A MINUTE');
-    await expect(page.locator('dialog .status')).toBeVisible();
+    await expect(statusOf(openHex(page))).toHaveText('✕ TOO MANY REQUESTS: WAIT A MINUTE');
+    await expect(statusOf(openHex(page))).toBeVisible();
     await closeHex(page);
   }
 });
@@ -135,7 +150,7 @@ test.describe('Settings from the API', () => {
       failing = false;
       await closeHex(page);
       await openByKeyboard(page, name);
-      await expect(page.locator('dialog .status')).toHaveText(/READY|POSTGRESQL DIRECT/);
+      await expect(statusOf(openHex(page))).toHaveText(/READY|POSTGRESQL DIRECT/);
       await expect(page.locator('dialog [data-setting]').first()).toHaveText(/^\d+$/);
       await closeHex(page);
     }

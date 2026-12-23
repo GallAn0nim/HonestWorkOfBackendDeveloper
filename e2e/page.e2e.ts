@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boxOf, inspect, signIn, sortHex, textProblems } from './helpers';
+import { boxOf, inspect, inspectButton, openHex, signIn, sortHex, textProblems } from './helpers';
 
 test.beforeEach(signIn);
 
@@ -18,7 +18,7 @@ test('1. Without JS: name, tagline and three working links', async ({ browser })
   );
   await expect(page.getByRole('link', { name: 'Curriculum Vitae' })).toHaveAttribute('href', '/api/cv');
   await expect(page.getByRole('link', { name: 'Contact me' })).toHaveAttribute('href', /^mailto:.+@.+/);
-  await expect(page.locator('.inspect-btn')).toBeHidden();
+  await expect(inspectButton(page)).toBeHidden();
   await context.close();
 });
 
@@ -46,7 +46,7 @@ test('2. First Tab focuses GitHub; nothing hidden gets focus while inspection is
 test.describe('3. Inspection on and off', () => {
   test('mouse: click on, click off, Esc off', async ({ page }) => {
     await page.goto('/');
-    const button = page.locator('.inspect-btn');
+    const button = inspectButton(page);
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.inspect-label')).toHaveText('stop');
@@ -63,9 +63,9 @@ test.describe('3. Inspection on and off', () => {
     page,
   }) => {
     await page.goto('/');
-    await page.locator('.inspect-btn').focus();
+    await inspectButton(page).focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator('.inspect-btn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(inspectButton(page)).toHaveAttribute('aria-pressed', 'true');
 
     function lensX() {
       return page
@@ -83,18 +83,18 @@ test.describe('3. Inspection on and off', () => {
 
     await expect(sortHex(page)).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.locator('dialog.open-hex')).toBeVisible();
+    await expect(openHex(page)).toBeVisible();
     await page.getByRole('button', { name: /^About / }).click();
     await expect(page.locator('#sort-about')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#sort-about')).toBeHidden();
     await expect(page.getByRole('button', { name: /^About / })).toBeFocused();
-    await expect(page.locator('dialog.open-hex')).toBeVisible();
+    await expect(openHex(page)).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('dialog.open-hex')).toBeHidden();
+    await expect(openHex(page)).toBeHidden();
     await expect(sortHex(page)).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.inspect-btn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(inspectButton(page)).toHaveAttribute('aria-pressed', 'false');
   });
 });
 
@@ -103,8 +103,8 @@ test.describe('touch', () => {
 
   test('3/4. tap toggles; the lens is drawn ~80 px above the finger', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.inspect-btn').tap();
-    await expect(page.locator('.inspect-btn')).toHaveAttribute('aria-pressed', 'true');
+    await inspectButton(page).tap();
+    await expect(inspectButton(page)).toHaveAttribute('aria-pressed', 'true');
     const finger = { x: 195, y: 600 };
     await page.evaluate(({ x, y }) => {
       function touch(type: string, offsetY: number) {
@@ -125,14 +125,14 @@ test.describe('touch', () => {
     const ring = await boxOf(page.locator('.lens-ring'));
     expect(ring.x + ring.width / 2).toBeCloseTo(finger.x, 0);
     expect(ring.y + ring.height / 2).toBeCloseTo(finger.y + 20 - 80, 0);
-    await page.locator('.inspect-btn').tap();
-    await expect(page.locator('.inspect-btn')).toHaveAttribute('aria-pressed', 'false');
+    await inspectButton(page).tap();
+    await expect(inspectButton(page)).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('links have >= 44 px tap height', async ({ page }) => {
     await page.goto('/');
 
-    for (const link of await page.locator('nav a').all()) {
+    for (const link of await page.getByRole('navigation').getByRole('link').all()) {
       expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
     }
   });
@@ -155,9 +155,9 @@ test.describe('10. 375 px', () => {
   test('no horizontal scroll; magnifier and links reachable; every hex fully on screen', async ({ page }) => {
     await page.goto('/');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-    await expect(page.locator('.inspect-btn')).toBeInViewport({ ratio: 1 });
+    await expect(inspectButton(page)).toBeInViewport({ ratio: 1 });
 
-    for (const link of await page.locator('nav a').all()) {
+    for (const link of await page.getByRole('navigation').getByRole('link').all()) {
       await expect(link).toBeInViewport({ ratio: 1 });
     }
 
@@ -221,11 +221,11 @@ test('15. Opening Sorting shows the enlarged hex; Esc or ✕ closes it and focus
   expect(Math.round(big.height)).toBe(820);
   await expect(page.locator('dialog .mod .counters')).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.locator('dialog.open-hex')).toBeHidden();
+  await expect(openHex(page)).toBeHidden();
   await expect(sortHex(page)).toBeFocused();
   await sortHex(page).click();
   await page.keyboard.press('Escape');
-  await expect(page.locator('dialog.open-hex')).toBeHidden();
+  await expect(openHex(page)).toBeHidden();
   await expect(sortHex(page)).toBeFocused();
   await expect(sortHex(page).locator('.mod')).toHaveCount(1);
 });

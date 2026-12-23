@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { inspect, openByKeyboard, signIn } from './helpers';
+import { inspect, openByKeyboard, openHex, signIn } from './helpers';
 
 test.beforeEach(signIn);
 
@@ -15,7 +15,7 @@ test.describe('Settings from the API', () => {
     await page.goto('/');
     await inspect(page);
     await openByKeyboard(page, 'Adaptive Cache');
-    await expect(page.locator('dialog .threshold')).toHaveText('SWITCH @ 6 RPS');
+    await expect(openHex(page).getByText('SWITCH @ 6 RPS', { exact: true })).toBeVisible();
     await expect(page.locator('#cache-about')).toContainText('Send 6 or more per second');
     await expect(page.locator('#cache-info')).toContainText('From 6 per second');
     await expect(page.locator('#cache-info')).toContainText('for 90 seconds');

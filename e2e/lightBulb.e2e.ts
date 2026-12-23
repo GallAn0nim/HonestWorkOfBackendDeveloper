@@ -1,5 +1,19 @@
 import { expect, test } from '@playwright/test';
-import { closeHex, inspect, mazeHex, openByKeyboard, signIn, sleep, sortHex } from './helpers';
+import {
+  closeHex,
+  hexButton,
+  inspect,
+  inspectButton,
+  lightBulb,
+  mazeHex,
+  moduleOf,
+  openByKeyboard,
+  openHex,
+  signIn,
+  sleep,
+  sortHex,
+  statusOf,
+} from './helpers';
 
 test.beforeEach(signIn);
 
@@ -7,19 +21,19 @@ test.describe('Light bulb', () => {
   test('stays hidden until Ctrl+Alt+Shift+O', async ({ page }) => {
     await page.goto('/');
     await page.keyboard.press('Meta+Alt+Shift+KeyO');
-    await expect(page.locator('.bulb-btn')).toBeHidden();
+    await expect(lightBulb(page)).toBeHidden();
     await page.keyboard.press('Control+Alt+Shift+KeyO');
-    await expect(page.locator('.bulb-btn')).toBeVisible();
+    await expect(lightBulb(page)).toBeVisible();
   });
 
   test('lights the honeycomb after the signal and turns it off again', async ({ page }) => {
     await page.goto('/');
     await page.keyboard.press('Control+Alt+Shift+KeyO');
-    await page.locator('.bulb-btn').click();
-    await expect(page.locator('.bulb-btn')).toHaveAttribute('aria-pressed', 'true');
+    await lightBulb(page).click();
+    await expect(lightBulb(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.signals')).toHaveCount(1);
     await expect(page.locator('.comb')).toHaveClass(/lit/);
-    await page.locator('.bulb-btn').click();
+    await lightBulb(page).click();
     await expect(page.locator('.comb')).not.toHaveClass(/lit/);
   });
 
@@ -27,27 +41,27 @@ test.describe('Light bulb', () => {
     await page.goto('/');
     await page.keyboard.press('Control+Alt+Shift+KeyO');
     await inspect(page);
-    await page.locator('.bulb-btn').click();
-    await expect(page.locator('.inspect-btn')).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('.bulb-btn')).toHaveAttribute('aria-pressed', 'true');
+    await lightBulb(page).click();
+    await expect(inspectButton(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(lightBulb(page)).toHaveAttribute('aria-pressed', 'true');
     await inspect(page);
-    await expect(page.locator('.inspect-btn')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.bulb-btn')).toHaveAttribute('aria-pressed', 'false');
+    await expect(inspectButton(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(lightBulb(page)).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('.comb')).not.toHaveClass(/lit/);
   });
 
   test('with the light on every module opens by click or keyboard', async ({ page }) => {
     await page.goto('/');
     await page.keyboard.press('Control+Alt+Shift+KeyO');
-    await page.locator('.bulb-btn').click();
+    await lightBulb(page).click();
     await sortHex(page).click();
-    await expect(page.locator('.open-hex')).toBeVisible();
+    await expect(openHex(page)).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.open-hex')).toBeHidden();
-    await expect(page.locator('.bulb-btn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(openHex(page)).toBeHidden();
+    await expect(lightBulb(page)).toHaveAttribute('aria-pressed', 'true');
     await mazeHex(page).focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator('.open-hex')).toBeVisible();
+    await expect(openHex(page)).toBeVisible();
   });
 
   test('with the light on the race hex races again after its settings failed once', async ({ page }) => {
@@ -55,13 +69,13 @@ test.describe('Light bulb', () => {
     await page.route('**/api/race/settings', (route) => (failing ? route.fulfill({ status: 500 }) : route.continue()));
     await page.goto('/');
     await page.keyboard.press('Control+Alt+Shift+KeyO');
-    await page.locator('.bulb-btn').click();
-    await expect(page.locator('.mod-race')).toHaveAttribute('data-result', 'failed');
+    await lightBulb(page).click();
+    await expect(moduleOf(page, 'Limited Edition Comics')).toHaveAttribute('data-result', 'failed');
     failing = false;
     await openByKeyboard(page, 'Limited Edition Comics');
-    await expect(page.locator('dialog .status')).toHaveText('READY');
+    await expect(statusOf(openHex(page))).toHaveText('READY');
     await closeHex(page);
-    await expect(page.locator('.mod-race .race-flow')).toHaveAttribute('data-state', 'oversold');
+    await expect(moduleOf(page, 'Limited Edition Comics').getByRole('img')).toHaveAttribute('data-state', 'oversold');
   });
 
   test('with the light on an open race hex races only when asked and keeps the result', async ({ page }) => {
@@ -74,19 +88,19 @@ test.describe('Light bulb', () => {
     });
     await page.goto('/');
     await page.keyboard.press('Control+Alt+Shift+KeyO');
-    await page.locator('.bulb-btn').click();
+    await lightBulb(page).click();
     await expect.poll(() => races).toBeGreaterThan(0);
     await openByKeyboard(page, 'Limited Edition Comics');
-    await expect(page.locator('dialog .status')).toHaveText('READY');
+    await expect(statusOf(openHex(page))).toHaveText('READY');
     races = 0;
     await sleep(longerThanOneLoop);
     expect(races).toBe(0);
 
     await page.getByRole('button', { name: 'ATOMIC' }).click();
     await page.getByRole('button', { name: 'Race ×20' }).click();
-    await expect(page.locator('dialog .status')).toHaveText('CONSISTENT');
+    await expect(statusOf(openHex(page))).toHaveText('CONSISTENT');
     await sleep(longerThanOneLoop);
-    await expect(page.locator('dialog .status')).toHaveText('CONSISTENT');
+    await expect(statusOf(openHex(page))).toHaveText('CONSISTENT');
     expect(races).toBe(1);
 
     await closeHex(page);
@@ -96,9 +110,9 @@ test.describe('Light bulb', () => {
   test('signing out with the light on leaves no hex marked as failed', async ({ page }) => {
     await page.goto('/');
     await page.keyboard.press('Control+Alt+Shift+KeyO');
-    await page.locator('.bulb-btn').click();
+    await lightBulb(page).click();
     await page.waitForTimeout(1500);
-    await page.locator('.hex[aria-label="Open Login"]').click();
+    await hexButton(page, 'Login').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.waitForTimeout(3000);
     const backgrounds = await page
@@ -113,10 +127,10 @@ test.describe('Light bulb', () => {
       await page.mouse.click(10, 10);
     }
 
-    await expect(page.locator('.bulb-btn')).toBeHidden();
+    await expect(lightBulb(page)).toBeHidden();
     await page.mouse.click(10, 10);
-    await expect(page.locator('.bulb-btn')).toBeVisible();
+    await expect(lightBulb(page)).toBeVisible();
     await page.reload();
-    await expect(page.locator('.bulb-btn')).toBeHidden();
+    await expect(lightBulb(page)).toBeHidden();
   });
 });

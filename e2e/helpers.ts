@@ -18,26 +18,51 @@ export const MODULE_NAMES = [
   'Login',
 ];
 
+export function inspectButton(page: Page) {
+  return page.getByRole('button', { name: 'Inspect hidden layer' });
+}
+
+export function lightBulb(page: Page) {
+  return page.getByRole('button', { name: 'Light bulb' });
+}
+
+export function hexButton(page: Page, name: string) {
+  return page.getByRole('button', { name: `Open ${name}`, exact: true });
+}
+
+export function openHex(page: Page) {
+  return page.getByRole('dialog');
+}
+
+export function moduleOf(page: Page, name: string) {
+  return page.getByRole('region', { name, exact: true });
+}
+
+export function statusOf(scope: Locator) {
+  // The <output> of the speed control has the status role too.
+  return scope.getByRole('status').and(scope.page().locator('[role=status]'));
+}
+
 export function inspect(page: Page) {
-  return page.locator('.inspect-btn').click();
+  return inspectButton(page).click();
 }
 
 export function sortHex(page: Page) {
-  return page.locator('.hex[aria-label="Open Sorting Engine"]');
+  return hexButton(page, 'Sorting Engine');
 }
 
 export function mazeHex(page: Page) {
-  return page.locator('.hex[aria-label="Open Maze"]');
+  return hexButton(page, 'Maze');
 }
 
 export async function openByKeyboard(page: Page, name: string) {
-  await page.locator(`.hex[aria-label="Open ${name}"]`).focus();
+  await hexButton(page, name).focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('dialog.open-hex')).toBeVisible();
+  await expect(openHex(page)).toBeVisible();
 }
 
 export async function closeHex(page: Page) {
-  await page.locator('.close-hex').click();
+  await openHex(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.locator('dialog .mod')).toHaveCount(0);
 }
 
