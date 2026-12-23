@@ -3,6 +3,7 @@ import { createLogsPanel, logsMarkup } from './logsPanel';
 import { createMetricsPanel, metricsMarkup, type MetricsSnapshot } from './metricsPanel';
 import { icons, MAX_ROWS, POLL_MS } from './observability';
 import { createTracePanel, traceMarkup } from './tracePanel';
+import { findIn, itemAt, present } from './lookups';
 
 const METRICS_URL = '/api/observability/metrics';
 const HISTOGRAM_BARS = 24;
@@ -27,22 +28,26 @@ const markup = `
     ${views.map((view) => `<button type="button" data-view="${view.id}" aria-pressed="false">${view.icon}${view.label}</button>`).join('')}
   </div>${logsMarkup}${metricsMarkup}${traceMarkup}
   <div class="mod-status cell-only"><span class="status obs-live" role="status">● LIVE</span><span class="status-short" aria-hidden="true">● LIVE</span></div>
-  ${helpPopovers('obs', '<p>A live look inside the API behind this page: the logs it writes, how fast every endpoint answers and a trace of each queued race. Use the other hexes and watch them show up here.</p>', `
+  ${helpPopovers(
+    'obs',
+    '<p>A live look inside the API behind this page: the logs it writes, how fast every endpoint answers and a trace of each queued race. Use the other hexes and watch them show up here.</p>',
+    `
     <p>Logs: every ILogger entry written by the API goes through a custom logger provider into a ${MAX_ROWS}-entry in-memory buffer and streams here over Server-Sent Events.</p>
     <p>Metrics: a MeterListener reads ASP.NET Core's own http.server.request.duration histogram and aggregates it per route template.</p>
     <p>Trace: an ActivityListener records the System.Diagnostics activities of QUEUE races. Each channel message carries its enqueue ActivityContext, so the worker span continues that trace and links back to the process request.</p>
-    <p class="info-foot">Real requests from every hex · no Prometheus, no Grafana</p>`)}`;
+    <p class="info-foot">Real requests from every hex · no Prometheus, no Grafana</p>`,
+  )}`;
 
-export const createObservabilityModule = () => {
+export function createObservabilityModule() {
   const element = document.createElement('section');
   element.className = 'mod mod-obs';
   element.setAttribute('aria-label', 'Observability');
   element.innerHTML = markup;
 
-  const status = element.querySelector('.status')!;
-  const statusShort = element.querySelector('.status-short')!;
+  const status = findIn(element, '.status');
+  const statusShort = findIn(element, '.status-short');
   const bars = [...element.querySelectorAll<HTMLElement>('.obs-histogram span')];
-  let view = views[0].id;
+  let view = itemAt(views, 0).id;
   let timer = 0;
 
   const logs = createLogsPanel(element);
@@ -59,7 +64,9 @@ export const createObservabilityModule = () => {
     },
   });
 
-  const isOpen = () => 'open' in element.dataset;
+  function isOpen() {
+    return 'open' in element.dataset;
+  }
 
   function setStatus(failure = '') {
     status.textContent = failure || '● LIVE';
@@ -75,11 +82,15 @@ export const createObservabilityModule = () => {
 
   function selectView(next: string) {
     view = next;
-    element.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.view === next)));
+    element
+      .querySelectorAll<HTMLButtonElement>('[data-view]')
+      .forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.view === next)));
     element.querySelectorAll<HTMLElement>('[data-panel]').forEach((panel) => {
       panel.hidden = panel.dataset.panel !== next;
     });
-    element.querySelectorAll<HTMLElement>('[data-tile]').forEach((tile) => tile.classList.toggle('selected', tile.dataset.tile === next));
+    element
+      .querySelectorAll<HTMLElement>('[data-tile]')
+      .forEach((tile) => tile.classList.toggle('selected', tile.dataset.tile === next));
     logs.settle();
 
     if (next === 'metrics') {
@@ -103,7 +114,7 @@ export const createObservabilityModule = () => {
     const seconds = isOpen() ? metrics.range() : CELL_RANGE_SECONDS;
 
     try {
-      const snapshot: MetricsSnapshot = await api(`${METRICS_URL}?seconds=${seconds}`, AbortSignal.timeout(POLL_MS));
+      const snapshot = await api<MetricsSnapshot>(`${METRICS_URL}?seconds=${seconds}`, AbortSignal.timeout(POLL_MS));
       setStatus();
 
       if (isOpen()) {
@@ -122,7 +133,9 @@ export const createObservabilityModule = () => {
     }
   }
 
-  element.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => button.addEventListener('click', () => selectView(button.dataset.view!)));
+  element
+    .querySelectorAll<HTMLButtonElement>('[data-view]')
+    .forEach((button) => button.addEventListener('click', () => selectView(present(button.dataset.view, 'data-view'))));
 
   selectView(view);
   drawHistogram([]);
@@ -152,4 +165,4 @@ export const createObservabilityModule = () => {
       refresh();
     },
   };
-};
+}

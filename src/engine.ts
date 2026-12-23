@@ -1,11 +1,16 @@
+import { findIn, itemAt } from './lookups';
+
 export const STEP_BUDGET = 5_000;
-export const yesNo = (value: boolean) => (value ? 'YES' : 'NO');
+export function yesNo(value: boolean) {
+  return value ? 'YES' : 'NO';
+}
+
 const API_TIMEOUT_MS = 2000;
 const NEXT_RUN_DELAY_MS = 1500;
 const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
 const NORMAL_SPEED = SPEEDS.indexOf(1);
 
-export interface Run<Step> {
+export type Run<Step> = {
   name: string;
   big: string;
   info: string;
@@ -15,9 +20,9 @@ export interface Run<Step> {
   counters(): string[];
   draw(): void;
   phaseDone?(): boolean;
-}
+};
 
-export interface ModuleSpec<Step> {
+export type ModuleSpec<Step> = {
   id: string;
   label: string;
   cell: string;
@@ -35,7 +40,7 @@ export interface ModuleSpec<Step> {
   finishRun?: string;
   repeats?: boolean;
   newRun(element: HTMLElement, restart: boolean): Run<Step>;
-}
+};
 
 const ENDINGS = {
   valid: { text: '✓ VALID', short: '✓ VALID', result: 'valid' },
@@ -45,7 +50,12 @@ const ENDINGS = {
 } as const;
 type Ending = { text: string; short: string; result: string };
 
-export function advance<Step>(steps: Generator<Step>, onStep: (step: Step) => void, state: { steps: number }, budget = STEP_BUDGET): 'step' | 'done' | 'budget' {
+export function advance<Step>(
+  steps: Generator<Step>,
+  onStep: (step: Step) => void,
+  state: { steps: number },
+  budget = STEP_BUDGET,
+): 'step' | 'done' | 'budget' {
   const next = steps.next();
 
   if (next.done) {
@@ -98,7 +108,7 @@ export function failureText(error: unknown) {
   return error.detail ?? `✕ API ERROR ${error.status}`;
 }
 
-export async function api(path: string, signal: AbortSignal, body?: unknown): Promise<any> {
+export async function api<T>(path: string, signal: AbortSignal, body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -113,7 +123,7 @@ export async function api(path: string, signal: AbortSignal, body?: unknown): Pr
   }
 
   if (response.status === 204) {
-    return null;
+    return undefined as T;
   }
 
   return response.json();
@@ -126,24 +136,34 @@ function loadSteps<Step>(run: Run<Step>) {
       console.error(error);
       const failure = failureText(error);
 
-      return { steps: null, failure, source: failure === UNREACHABLE ? 'The .NET API is unreachable.' : 'The .NET API did not return a usable run.' };
+      return {
+        steps: null,
+        failure,
+        source: failure === UNREACHABLE ? 'The .NET API is unreachable.' : 'The .NET API did not return a usable run.',
+      };
     },
   );
 }
 
-const helpPopover = (id: string, body: string) => `
+function helpPopover(id: string, body: string) {
+  return `
   <div id="${id}" class="info" popover>
     <button type="button" class="round" popovertarget="${id}" popovertargetaction="hide" aria-label="Close info">✕</button>
     ${body}
   </div>`;
+}
 
-export const helpButtons = (id: string, label: string) => `
+export function helpButtons(id: string, label: string) {
+  return `
   <span class="help open-only">
     <button type="button" class="round info-btn" popovertarget="${id}-about" aria-label="About ${label}">i</button>
     <button type="button" class="round tech-btn" popovertarget="${id}-info" aria-label="How ${label} works">t</button>
   </span>`;
+}
 
-export const helpPopovers = (id: string, about: string, tech: string) => helpPopover(`${id}-about`, about) + helpPopover(`${id}-info`, tech);
+export function helpPopovers(id: string, about: string, tech: string) {
+  return helpPopover(`${id}-about`, about) + helpPopover(`${id}-info`, tech);
+}
 
 export const speedControl = `
   <div class="speed open-only" role="group" aria-label="Animation speed">
@@ -153,7 +173,7 @@ export const speedControl = `
   </div>`;
 
 export function createSpeed(control: HTMLElement, onChange: () => void) {
-  const value = control.querySelector('output')!;
+  const value = findIn(control, 'output');
   const buttons = control.querySelectorAll<HTMLButtonElement>('[data-speed]');
   let index = NORMAL_SPEED;
 
@@ -174,10 +194,11 @@ export function createSpeed(control: HTMLElement, onChange: () => void) {
   });
   show();
 
-  return { interval: (baseMs: number) => baseMs / SPEEDS[index] };
+  return { interval: (baseMs: number) => baseMs / itemAt(SPEEDS, index) };
 }
 
-const frame = (spec: ModuleSpec<unknown>) => `
+function frame(spec: ModuleSpec<unknown>) {
+  return `
   <div class="mod-head">
     <span class="cell-only">${spec.cell}</span><span class="open-only">${spec.open}</span>
     ${helpButtons(spec.id, spec.label)}
@@ -194,11 +215,16 @@ const frame = (spec: ModuleSpec<unknown>) => `
     <button type="button" data-a="again">Run another</button>
   </div>
   ${speedControl}
-  ${helpPopovers(spec.id, `<p>${spec.about}</p>`, `
+  ${helpPopovers(
+    spec.id,
+    `<p>${spec.about}</p>`,
+    `
     <p>${spec.tech}</p>
     <p class="info-text"></p>
     <p class="info-src"></p>
-    <p class="info-foot">Real operations · playback speed is not a benchmark</p>`)}`;
+    <p class="info-foot">Real operations · playback speed is not a benchmark</p>`,
+  )}`;
+}
 
 export function createModule<Step>(spec: ModuleSpec<Step>) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -207,15 +233,17 @@ export function createModule<Step>(spec: ModuleSpec<Step>) {
   element.setAttribute('aria-label', spec.label);
   element.innerHTML = frame(spec as ModuleSpec<unknown>);
 
-  const find = <T extends Element>(selector: string) => element.querySelector<T>(selector)!;
+  function find<T extends Element>(selector: string) {
+    return findIn<T>(element, selector);
+  }
 
-  const put = (selector: string, text: string) => {
+  function put(selector: string, text: string) {
     const target = find(selector);
 
     if (target.textContent !== text) {
       target.textContent = text;
     }
-  };
+  }
 
   let run: Run<Step>;
   let state = { steps: 0 };
@@ -302,7 +330,11 @@ export function createModule<Step>(spec: ModuleSpec<Step>) {
       if (outcome === 'done') {
         const verdict = run.check();
         detail = verdict.detail;
-        finish(verdict.valid ? { ...ENDINGS.valid, text: spec.success } : { ...ENDINGS.failed, text: spec.failure ?? ENDINGS.failed.text });
+        finish(
+          verdict.valid
+            ? { ...ENDINGS.valid, text: spec.success }
+            : { ...ENDINGS.failed, text: spec.failure ?? ENDINGS.failed.text },
+        );
       }
     } catch (error) {
       console.error(error);
@@ -320,14 +352,14 @@ export function createModule<Step>(spec: ModuleSpec<Step>) {
 
   function render() {
     run.draw();
-    run.counters().forEach((value, index) => put(`[data-k="${spec.counters[index].key}"]`, value));
+    run.counters().forEach((value, index) => put(`[data-k="${itemAt(spec.counters, index).key}"]`, value));
     const word = playback();
     put('.status', ending?.text ?? (timer ? `● ${word}` : word));
     put('.status-short', ending?.short ?? word);
     put('.detail', detail);
 
     if (spec.finishPhase) {
-      find<HTMLButtonElement>('[data-a=phase]').disabled = Boolean(ending) || run.phaseDone!();
+      find<HTMLButtonElement>('[data-a=phase]').disabled = Boolean(ending) || run.phaseDone?.() === true;
     }
   }
 
@@ -362,12 +394,12 @@ export function createModule<Step>(spec: ModuleSpec<Step>) {
     sync();
   }
 
-  const whenReady = (action: () => void) => ready().then((sameRun) => {
-    if (sameRun) {
+  async function whenReady(action: () => void) {
+    if (await ready()) {
       action();
       render();
     }
-  });
+  }
 
   element.addEventListener('click', (event) => {
     const action = (event.target as HTMLElement).closest<HTMLElement>('[data-a]')?.dataset.a;
@@ -386,7 +418,7 @@ export function createModule<Step>(spec: ModuleSpec<Step>) {
 
     if (action === 'phase') {
       whenReady(() => {
-        while (!ending && !run.phaseDone!()) {
+        while (!ending && !run.phaseDone?.()) {
           step();
         }
       });

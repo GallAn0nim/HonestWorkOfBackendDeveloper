@@ -62,7 +62,7 @@ docker compose up --build -d   # then open http://localhost:8080
 
 Local dev without Docker: `npm install`, `npm run api` and `npm run dev`. Tests: `npm test`,
 `cd api && dotnet test` (starts its own PostgreSQL container, so Docker must run) and
-`npm run test:e2e`.
+`npm run test:e2e`. Frontend lint and formatting: `npm run lint`.
 
 ## Educational purpose: what am I seeing?
 

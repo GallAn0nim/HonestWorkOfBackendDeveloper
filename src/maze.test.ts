@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { checkRace, fromApi, replay, replayGeneration, startGeneration, toRacer, validate, wallPath, type GenerationStep } from './maze';
+import {
+  checkRace,
+  fromApi,
+  replay,
+  replayGeneration,
+  startGeneration,
+  toRacer,
+  validate,
+  wallPath,
+  type GenerationStep,
+} from './maze';
 
 const corner = { width: 2, height: 2, cells: [5, 3, 5, 6], entrance: 0, exit: 2, seed: 1 };
 const route = [0, 1, 3, 2];
@@ -60,12 +70,12 @@ describe('generation', () => {
     { type: 'door', cell: 2, side: 8 },
   ];
 
-  const build = (played: GenerationStep[]) => {
+  function build(played: GenerationStep[]) {
     const generation = startGeneration(corner);
     played.forEach(generation.apply);
 
     return generation;
-  };
+  }
 
   it('rebuilds the served maze from a walled grid', () => {
     const generation = build([...replayGeneration(steps, corner)]);
@@ -75,7 +85,11 @@ describe('generation', () => {
 
   it('fails when a cell is never carved into or the walls differ', () => {
     expect(build(steps.slice(1)).check()).toEqual({ connected: false, matches: false, valid: false });
-    expect(build([...steps, { type: 'open', cell: 0, side: 4 }]).check()).toEqual({ connected: true, matches: false, valid: false });
+    expect(build([...steps, { type: 'open', cell: 0, side: 4 }]).check()).toEqual({
+      connected: true,
+      matches: false,
+      valid: false,
+    });
   });
 
   it.each([
@@ -109,12 +123,21 @@ describe('checkRace', () => {
   });
 
   it('runs to the longest walk when nobody reaches the exit', () => {
-    expect(checkRace(corner, [lost, { ...lost, key: 'other', visits: [0, 1, 0] }], [])).toEqual({ valid: true, finishLine: 3 });
+    expect(checkRace(corner, [lost, { ...lost, key: 'other', visits: [0, 1, 0] }], [])).toEqual({
+      valid: true,
+      finishLine: 3,
+    });
   });
 });
 
 describe('toRacer', () => {
   it('splits the solver steps into visits and the reported path', () => {
-    expect(toRacer('bfs', [{ type: 'visit', index: 0 }, { type: 'visit', index: 1 }, { type: 'path', index: 0 }])).toEqual({ key: 'bfs', visits: [0, 1], path: [0] });
+    expect(
+      toRacer('bfs', [
+        { type: 'visit', index: 0 },
+        { type: 'visit', index: 1 },
+        { type: 'path', index: 0 },
+      ]),
+    ).toEqual({ key: 'bfs', visits: [0, 1], path: [0] });
   });
 });

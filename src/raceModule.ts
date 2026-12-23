@@ -1,20 +1,26 @@
 import { api, failureText, helpButtons, helpPopovers } from './engine';
+import { findIn, itemAt } from './lookups';
 
 type Mode = 'unsafe' | 'atomic' | 'queue';
 
-interface Seat {
+type Seat = {
   x: number;
   y: number;
-}
+};
 
-interface RaceResult {
+type QueuedRace = {
+  runId: string;
+  queued: number;
+};
+
+type RaceResult = {
   success: number;
   rejected: number;
   orders: number;
   stockLeft: number;
   durationMs: number;
   purchases: boolean[];
-}
+};
 
 const API_TIMEOUT_MS = 7000;
 const LOOP_MS = 2000;
@@ -30,7 +36,9 @@ const CHANNEL_SLOTS = 6;
 const ROWS = [34, 45, 56, 67];
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+function wait(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 const CONSISTENT_DETAIL: Record<Mode, string> = {
   unsafe: 'Every customer read the stock before anyone wrote it.',
@@ -40,23 +48,36 @@ const CONSISTENT_DETAIL: Record<Mode, string> = {
 
 const seats: Seat[] = Array.from({ length: CUSTOMERS }, (_, index) => ({
   x: 12 + (index % CLIENT_COLUMNS) * 11,
-  y: ROWS[Math.floor(index / CLIENT_COLUMNS)],
+  y: itemAt(ROWS, Math.floor(index / CLIENT_COLUMNS)),
 }));
 
 const clients = seats.map(({ x, y }) => `<circle class="client" cx="${x}" cy="${y}" r="3"/>`).join('');
 
-const fan = (targetX: number) => ROWS.map((y) => `<path class="flow" d="M60 ${y} C86 ${y} 90 52 ${targetX} 52"/>`).join('');
+function fan(targetX: number) {
+  return ROWS.map((y) => `<path class="flow" d="M60 ${y} C86 ${y} 90 52 ${targetX} 52"/>`).join('');
+}
 
-const routes = (route: (seat: Seat) => string) => seats.map((seat) => `<path class="route" d="${route(seat)}"/>`).join('');
+function routes(route: (seat: Seat) => string) {
+  return seats.map((seat) => `<path class="route" d="${route(seat)}"/>`).join('');
+}
 
-const fanRoute = (end: string) => ({ x, y }: Seat) => `M${x} ${y} H60 C86 ${y} 90 52 ${end}`;
+function fanRoute(end: string) {
+  return ({ x, y }: Seat) => `M${x} ${y} H60 C86 ${y} 90 52 ${end}`;
+}
 
-const slots = Array.from({ length: CHANNEL_SLOTS }, (_, index) => `<rect class="slot${index === 0 ? ' head' : ''}" x="${84 + index * 13}" y="46" width="10" height="12" rx="2"/>`).join('');
+const slots = Array.from(
+  { length: CHANNEL_SLOTS },
+  (_, index) =>
+    `<rect class="slot${index === 0 ? ' head' : ''}" x="${84 + index * 13}" y="46" width="10" height="12" rx="2"/>`,
+).join('');
 
 const icons = {
-  unsafe: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17h.01"/></svg>',
-  atomic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
-  queue: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>',
+  unsafe:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17h.01"/></svg>',
+  atomic:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
+  queue:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>',
 };
 
 const markup = `
@@ -127,20 +148,27 @@ const markup = `
     <button type="button" class="round" data-a="reset" aria-label="Reset" title="Reset">↻</button>
     <button type="button" data-a="trace" hidden>Trace in 09 ↗</button>
   </div>
-  ${helpPopovers('race', `<p>${CUSTOMERS} customers try to buy the last ${COMICS} copy of a comic at the same moment. Pick a strategy and race them to see which one sells the same copy more than once.</p>`, `
+  ${helpPopovers(
+    'race',
+    `<p>${CUSTOMERS} customers try to buy the last ${COMICS} copy of a comic at the same moment. Pick a strategy and race them to see which one sells the same copy more than once.</p>`,
+    `
     <p>Unsafe reads the stock, waits until all ${CUSTOMERS} customers have read it, then writes, so every one of them sees a copy left.</p>
     <p>Atomic decides in one PostgreSQL statement: UPDATE … WHERE "Stock" &gt; 0.</p>
     <p>Queue writes every request to a channel, then POST /api/race/queue/{id}/process drains it with one consumer.</p>
-    <p class="info-foot">Real PostgreSQL rows · every race sells a fresh comic</p>`)}`;
+    <p class="info-foot">Real PostgreSQL rows · every race sells a fresh comic</p>`,
+  )}`;
 
-export const createRaceModule = (onTrace: (runId: string) => void) => {
+export function createRaceModule(onTrace: (runId: string) => void) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const element = document.createElement('section');
   element.className = 'mod mod-race';
   element.setAttribute('aria-label', 'Limited Edition Comics');
   element.innerHTML = markup;
 
-  const find = <T extends Element = Element>(selector: string) => element.querySelector<T>(selector)!;
+  function find<T extends Element = Element>(selector: string) {
+    return findIn<T>(element, selector);
+  }
+
   const flow = find<SVGSVGElement>('.race-flow');
   const dots = [...element.querySelectorAll<SVGCircleElement>('.client')];
   const slotRects = [...element.querySelectorAll<SVGRectElement>('.slot')];
@@ -158,10 +186,13 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
   let loops = 0;
   let tracedRun: string | null = null;
 
-  const isOpen = () => 'open' in element.dataset;
-  const put = (key: string, text: string) => {
+  function isOpen() {
+    return 'open' in element.dataset;
+  }
+
+  function put(key: string, text: string) {
     find(`[data-k="${key}"]`).textContent = text;
-  };
+  }
 
   function setStatus(text: string, short: string, detail: string, failed: boolean) {
     status.textContent = text;
@@ -182,7 +213,9 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
   }
 
   function setChannel(queued: number) {
-    slotRects.forEach((slot, index) => slot.classList.toggle('filled', index < Math.ceil((queued * CHANNEL_SLOTS) / CUSTOMERS)));
+    slotRects.forEach((slot, index) =>
+      slot.classList.toggle('filled', index < Math.ceil((queued * CHANNEL_SLOTS) / CUSTOMERS)),
+    );
     find('.channel-label').textContent = queued ? `CHANNEL (${queued})` : 'CHANNEL';
   }
 
@@ -210,7 +243,9 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
   function showResult(result: RaceResult) {
     const consistent = result.success === result.orders && result.orders + result.stockLeft === COMICS;
     setState(consistent ? 'consistent' : 'oversold');
-    result.purchases.forEach((bought, index) => dots[index].setAttribute('class', `client ${bought ? 'won' : 'lost'}`));
+    result.purchases.forEach((bought, index) =>
+      itemAt(dots, index).setAttribute('class', `client ${bought ? 'won' : 'lost'}`),
+    );
     put('success', String(result.success));
     put('rejected', String(result.rejected));
     put('orders', String(result.orders));
@@ -223,7 +258,12 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
       return;
     }
 
-    setStatus(`OVERSOLD: ${result.orders} ORDERS FOR ${COMICS} COMIC`, 'OVERSOLD', 'Race condition reproduced. Inventory is inconsistent.', true);
+    setStatus(
+      `OVERSOLD: ${result.orders} ORDERS FOR ${COMICS} COMIC`,
+      'OVERSOLD',
+      'Race condition reproduced. Inventory is inconsistent.',
+      true,
+    );
   }
 
   function hop(line: SVGPathElement, current: number) {
@@ -243,7 +283,7 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
     return new Promise<void>((resolve) => {
       const startedAt = performance.now();
 
-      const frame = (now: number) => {
+      function frame(now: number) {
         const progress = Math.min(1, (now - startedAt) / HOP_MS);
         const point = line.getPointAtLength(progress * length);
         particle.setAttribute('cx', String(point.x));
@@ -256,7 +296,7 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
 
         particle.remove();
         resolve();
-      };
+      }
 
       requestAnimationFrame(frame);
     });
@@ -283,35 +323,46 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
 
   async function play(current: number, signal: AbortSignal): Promise<RaceResult> {
     const stage = find(`.stage-${mode}`);
-    const box = stage.querySelector('.box')!;
+    const box = findIn(stage, '.box');
     let result: RaceResult;
 
     if (mode === 'queue') {
-      const [queued] = await Promise.all([api('/api/race/queue', signal, {}), sendEveryone(stage, current)]);
+      const [queued] = await Promise.all([
+        api<QueuedRace>('/api/race/queue', signal, {}),
+        sendEveryone(stage, current),
+      ]);
       tracedRun = queued.runId;
       traceButton.hidden = false;
 
       if (current === run) {
         setChannel(queued.queued);
         setState('queued');
-        setStatus(`QUEUED ${queued.queued} ORDERS`, 'QUEUED', 'POST /api/race/queue/{id}/process starts one worker.', false);
+        setStatus(
+          `QUEUED ${queued.queued} ORDERS`,
+          'QUEUED',
+          'POST /api/race/queue/{id}/process starts one worker.',
+          false,
+        );
       }
 
-      [result] = await Promise.all([api(`/api/race/queue/${queued.runId}/process`, signal, {}), flash(box, current)]);
+      [result] = await Promise.all([
+        api<RaceResult>(`/api/race/queue/${queued.runId}/process`, signal, {}),
+        flash(box, current),
+      ]);
 
       if (current === run) {
         setChannel(queued.queued - 1);
-        slotRects[0].classList.remove('filled');
+        itemAt(slotRects, 0).classList.remove('filled');
       }
 
-      await hop(stage.querySelector<SVGPathElement>('.to-worker')!, current);
-      await flash(stage.querySelector('.worker')!, current);
+      await hop(findIn<SVGPathElement>(stage, '.to-worker'), current);
+      await flash(findIn(stage, '.worker'), current);
     } else {
-      [result] = await Promise.all([api(`/api/race/${mode}`, signal, {}), sendEveryone(stage, current)]);
+      [result] = await Promise.all([api<RaceResult>(`/api/race/${mode}`, signal, {}), sendEveryone(stage, current)]);
       await flash(box, current);
     }
 
-    await hop(stage.querySelector<SVGPathElement>('.out')!, current);
+    await hop(findIn<SVGPathElement>(stage, '.out'), current);
     await flash(cover, current);
 
     return result;
@@ -355,7 +406,11 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
   modeButtons.forEach((button) => button.addEventListener('click', () => selectMode(button.dataset.mode as Mode)));
   raceButton.addEventListener('click', race);
   find('[data-a=reset]').addEventListener('click', clear);
-  traceButton.addEventListener('click', () => onTrace(tracedRun!));
+  traceButton.addEventListener('click', () => {
+    if (tracedRun) {
+      onTrace(tracedRun);
+    }
+  });
 
   selectMode(mode);
 
@@ -373,4 +428,4 @@ export const createRaceModule = (onTrace: (runId: string) => void) => {
       }
     },
   };
-};
+}

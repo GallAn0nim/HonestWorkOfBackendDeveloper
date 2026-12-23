@@ -1,4 +1,5 @@
 import { api, failureText, helpButtons, helpPopovers } from './engine';
+import { findIn } from './lookups';
 
 const API_TIMEOUT_MS = 7000;
 const AUTO_SEND_MS = 1000;
@@ -11,21 +12,23 @@ const SOURCE_LINE = 'M40 70 L146 70';
 const POSTGRESQL_LINE = 'M154 70 C190 70 200 32 232 32';
 const CACHE_LINE = 'M154 70 C190 70 200 106 226 106';
 
-interface Metrics {
+type Metrics = {
   rps: number;
   cacheActive: boolean;
   requests: number;
   queries: number;
-}
+};
 
-interface Reply {
+type Reply = {
   source: string;
   cacheStatus: string;
   latencyMs: number;
   metrics: Metrics;
-}
+};
 
-const layer = (offset: number, y: number) => `<polygon class="layer" points="${232 + offset},${y} ${260 + offset},${y - 7} ${288 + offset},${y} ${260 + offset},${y + 7}"/>`;
+function layer(offset: number, y: number) {
+  return `<polygon class="layer" points="${232 + offset},${y} ${260 + offset},${y - 7} ${288 + offset},${y} ${260 + offset},${y + 7}"/>`;
+}
 
 const markup = `
   <div class="mod-head">
@@ -58,20 +61,27 @@ const markup = `
     <div><span>DB QUERIES</span><b data-k="queries">0</b></div>
   </div>
   <div class="mod-status"><span class="status" role="status"></span><span class="status-short" aria-hidden="true"></span></div>
-  ${helpPopovers('cache', '<p>Shows how a cache takes load off a database. Send requests slowly and every answer comes from PostgreSQL. Send 4 or more per second, or a burst, and the API switches to an in-memory cache. Watch the latency and the DB query count.</p>', `
+  ${helpPopovers(
+    'cache',
+    '<p>Shows how a cache takes load off a database. Send requests slowly and every answer comes from PostgreSQL. Send 4 or more per second, or a burst, and the API switches to an in-memory cache. Watch the latency and the DB query count.</p>',
+    `
     <p>Every request runs a sales report in PostgreSQL: orders joined with products and categories, grouped and summed.</p>
     <p>The API counts requests per second for your session. From 4 per second it serves the report through .NET HybridCache, in memory only, for 30 seconds, so only a cache miss touches the database.</p>
     <p>At most 4 queries hit the database at once, and an idle session is dropped after 2 minutes.</p>
-    <p class="info-foot">Real PostgreSQL queries · latency measured by the API</p>`)}`;
+    <p class="info-foot">Real PostgreSQL queries · latency measured by the API</p>`,
+  )}`;
 
-export const createCacheModule = () => {
+export function createCacheModule() {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const element = document.createElement('section');
   element.className = 'mod mod-cache';
   element.setAttribute('aria-label', 'Adaptive Cache');
   element.innerHTML = markup;
 
-  const find = <T extends Element = Element>(selector: string) => element.querySelector<T>(selector)!;
+  function find<T extends Element = Element>(selector: string) {
+    return findIn<T>(element, selector);
+  }
+
   const flow = find<SVGSVGElement>('.cache-flow');
   const sourceLine = find<SVGPathElement>('.line-source');
   const postgresqlLine = find<SVGPathElement>('.line-postgresql');
@@ -84,10 +94,13 @@ export const createCacheModule = () => {
   let sessionId = crypto.randomUUID();
   let timer = 0;
 
-  const isOpen = () => 'open' in element.dataset;
-  const put = (key: string, text: string) => {
+  function isOpen() {
+    return 'open' in element.dataset;
+  }
+
+  function put(key: string, text: string) {
     find(`[data-k="${key}"]`).textContent = text;
-  };
+  }
 
   function setStatus(text: string, failed = false) {
     status.textContent = text;
@@ -150,7 +163,7 @@ export const createCacheModule = () => {
       const length = line.getTotalLength();
       const startedAt = performance.now();
 
-      const frame = (now: number) => {
+      function frame(now: number) {
         const progress = Math.min(1, (now - startedAt) / HOP_MS);
         const point = line.getPointAtLength(progress * length);
         particle.setAttribute('cx', String(point.x));
@@ -162,7 +175,7 @@ export const createCacheModule = () => {
         }
 
         resolve();
-      };
+      }
 
       requestAnimationFrame(frame);
     });
@@ -174,7 +187,11 @@ export const createCacheModule = () => {
     }
 
     layers.forEach((item, index) => {
-      item.animate([{ stroke: PULSE_COLOR, filter: 'drop-shadow(0 0 6px rgba(178, 241, 140, 0.9))' }, {}], { duration: 450, delay: index * 90, fill: 'backwards' });
+      item.animate([{ stroke: PULSE_COLOR, filter: 'drop-shadow(0 0 6px rgba(178, 241, 140, 0.9))' }, {}], {
+        duration: 450,
+        delay: index * 90,
+        fill: 'backwards',
+      });
     });
   }
 
@@ -186,7 +203,7 @@ export const createCacheModule = () => {
     particle.classList.add('particle');
     particles.append(particle);
     const session = sessionId;
-    const reply: Promise<Reply> = api(`/api/cache/${session}/requests`, AbortSignal.timeout(API_TIMEOUT_MS), {});
+    const reply = api<Reply>(`/api/cache/${session}/requests`, AbortSignal.timeout(API_TIMEOUT_MS), {});
 
     try {
       const [, body] = await Promise.all([hop(particle, sourceLine), reply]);
@@ -214,18 +231,20 @@ export const createCacheModule = () => {
     clear();
 
     try {
-      await api(`/api/cache/${previous}/reset`, AbortSignal.timeout(API_TIMEOUT_MS), {});
+      await api<Metrics>(`/api/cache/${previous}/reset`, AbortSignal.timeout(API_TIMEOUT_MS), {});
     } catch (error) {
       fail(error);
     }
   }
 
-  const sendBurst = () => Promise.all(Array.from({ length: BURST_SIZE }, send));
+  function sendBurst() {
+    return Promise.all(Array.from({ length: BURST_SIZE }, send));
+  }
 
   const actions: Record<string, () => unknown> = { send, burst: sendBurst, reset };
 
   function runAction(event: Event) {
-    const action = (event.target as Element).closest<SVGElement>('[data-a]')?.dataset.a;
+    const action = actions[(event.target as Element).closest<SVGElement>('[data-a]')?.dataset.a ?? ''];
 
     if (!action || !isOpen()) {
       return;
@@ -233,7 +252,7 @@ export const createCacheModule = () => {
 
     event.preventDefault();
     event.stopPropagation();
-    actions[action]();
+    action();
   }
 
   element.addEventListener('click', runAction);
@@ -260,4 +279,4 @@ export const createCacheModule = () => {
       }
     },
   };
-};
+}

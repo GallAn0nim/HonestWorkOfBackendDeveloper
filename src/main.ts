@@ -11,11 +11,12 @@ import { createCacheModule } from './cacheModule';
 import { createRaceModule } from './raceModule';
 import { createObservabilityModule } from './observabilityModule';
 import { createQuoteModule } from './quoteModule';
+import { findIn, itemAt } from './lookups';
 
-interface Module {
+type Module = {
   element: HTMLElement;
   setActive(active: boolean): void;
-}
+};
 
 let signedIn = false;
 const login = createLoginModule((session) => {
@@ -43,13 +44,28 @@ const login = createLoginModule((session) => {
 const observability = createObservabilityModule();
 const race = createRaceModule((runId) => {
   observability.showTrace(runId);
-  dialog.addEventListener('close', () => openHex(observability, hexes[slots.indexOf(observability)]), { once: true });
+  dialog.addEventListener('close', () => openHex(observability, itemAt(hexes, slots.indexOf(observability))), {
+    once: true,
+  });
   dialog.close();
 });
 
-const slots: (Module | null)[] = [null, createMaze(), createSortingEngine(), createCacheModule(), login, race, null, createQuoteModule(), observability];
+const slots: (Module | null)[] = [
+  null,
+  createMaze(),
+  createSortingEngine(),
+  createCacheModule(),
+  login,
+  race,
+  null,
+  createQuoteModule(),
+  observability,
+];
 
-const isAvailable = (index: number) => slots[index] !== null && (signedIn || slots[index] === login);
+function isAvailable(index: number) {
+  return slots[index] !== null && (signedIn || slots[index] === login);
+}
+
 const loginSlot = slots.indexOf(login);
 
 const FADE_MS = 1000;
@@ -64,15 +80,15 @@ const ARROW_DIRECTIONS: Record<string, { x: number; y: number }> = {
   ArrowDown: { x: 0, y: 1 },
 };
 
-const world = document.querySelector<HTMLElement>('.world')!;
-const header = document.querySelector<HTMLElement>('header')!;
-const comb = document.querySelector<HTMLElement>('.comb')!;
-const ring = document.querySelector<HTMLElement>('.lens-ring')!;
-const toggle = document.querySelector<HTMLButtonElement>('.inspect-btn')!;
-const toggleLabel = document.querySelector<HTMLElement>('.inspect-label')!;
-const dialog = document.querySelector<HTMLDialogElement>('.open-hex')!;
-const bigHex = dialog.querySelector<HTMLElement>('.hex-inner')!;
-const bulb = document.querySelector<HTMLButtonElement>('.bulb-btn')!;
+const world = findIn<HTMLElement>(document, '.world');
+const header = findIn<HTMLElement>(document, 'header');
+const comb = findIn<HTMLElement>(document, '.comb');
+const ring = findIn<HTMLElement>(document, '.lens-ring');
+const toggle = findIn<HTMLButtonElement>(document, '.inspect-btn');
+const toggleLabel = findIn<HTMLElement>(document, '.inspect-label');
+const dialog = findIn<HTMLDialogElement>(document, '.open-hex');
+const bigHex = findIn<HTMLElement>(dialog, '.hex-inner');
+const bulb = findIn<HTMLButtonElement>(document, '.bulb-btn');
 
 let statusIds = 0;
 const hexes = slots.map((module, index) => {
@@ -117,7 +133,7 @@ function applyAccess() {
       return;
     }
 
-    const hex = hexes[index];
+    const hex = itemAt(hexes, index);
     const available = isAvailable(index);
 
     if (available && !hex.classList.contains('module')) {
@@ -160,8 +176,13 @@ function applyAccess() {
   return unlocked;
 }
 
-const grid = () => honeycomb(hexes, loginSlot);
-const signal = (inward: boolean) => sendSignals(comb, grid(), centres[loginSlot], inward);
+function grid() {
+  return honeycomb(hexes, loginSlot);
+}
+
+function signal(inward: boolean) {
+  return sendSignals(comb, grid(), itemAt(centres, loginSlot), inward);
+}
 
 let holdingLens = false;
 
@@ -185,7 +206,14 @@ function revealModules(unlocked: HTMLElement[]) {
   }
 
   signal(false);
-  unlocked.forEach((element) => element.animate([{ opacity: 0, transform: 'scale(0.92)' }, {}], { duration: FADE_MS, delay: SIGNAL_MS, easing: 'ease-out', fill: 'backwards' }));
+  unlocked.forEach((element) =>
+    element.animate([{ opacity: 0, transform: 'scale(0.92)' }, {}], {
+      duration: FADE_MS,
+      delay: SIGNAL_MS,
+      easing: 'ease-out',
+      fill: 'backwards',
+    }),
+  );
 }
 
 function lockModules() {
@@ -199,8 +227,17 @@ function lockModules() {
   signal(true);
   const fades = slots
     .filter((module): module is Module => module !== null && module !== login && !module.element.hidden)
-    .map((module) => module.element.animate([{}, { opacity: 0, transform: 'scale(0.92)' }], { duration: FADE_MS, delay: SIGNAL_MS, easing: 'ease-in', fill: 'forwards' }));
-  login.element.animate([{ opacity: 0 }, { opacity: 0, offset: locked / (locked + LOCK_FADE_MS) }, { opacity: 1 }], { duration: locked + LOCK_FADE_MS });
+    .map((module) =>
+      module.element.animate([{}, { opacity: 0, transform: 'scale(0.92)' }], {
+        duration: FADE_MS,
+        delay: SIGNAL_MS,
+        easing: 'ease-in',
+        fill: 'forwards',
+      }),
+    );
+  login.element.animate([{ opacity: 0 }, { opacity: 0, offset: locked / (locked + LOCK_FADE_MS) }, { opacity: 1 }], {
+    duration: locked + LOCK_FADE_MS,
+  });
   setTimeout(() => {
     applyAccess();
     fades.forEach((fade) => fade.cancel());
@@ -241,7 +278,11 @@ function moveLens(x: number, y: number) {
     return;
   }
 
-  const hit = slots.findIndex((_, index) => isAvailable(index) && Math.hypot(centres[index].x - lensX, centres[index].y - lensY) <= lensRadius);
+  const hit = slots.findIndex(
+    (_, index) =>
+      isAvailable(index) &&
+      Math.hypot(itemAt(centres, index).x - lensX, itemAt(centres, index).y - lensY) <= lensRadius,
+  );
   setActiveIndex(hit);
 }
 
@@ -251,22 +292,23 @@ function setActiveIndex(index: number) {
   }
 
   if (activeIndex >= 0) {
-    slots[activeIndex]!.setActive(false);
-    hexes[activeIndex].classList.remove('active');
+    itemAt(slots, activeIndex).setActive(false);
+    itemAt(hexes, activeIndex).classList.remove('active');
   }
 
   activeIndex = index;
 
   if (index >= 0) {
-    slots[index]!.setActive(true);
-    hexes[index].classList.add('active');
+    itemAt(slots, index).setActive(true);
+    itemAt(hexes, index).classList.add('active');
   }
 }
 
 function centreOf(index: number) {
+  const centre = itemAt(centres, index);
   const box = comb.getBoundingClientRect();
 
-  return { x: box.left + centres[index].x, y: box.top + centres[index].y };
+  return { x: box.left + centre.x, y: box.top + centre.y };
 }
 
 function jumpTo(index: number) {
@@ -274,7 +316,7 @@ function jumpTo(index: number) {
     return;
   }
 
-  hexes[index].scrollIntoView({ block: 'nearest' });
+  itemAt(hexes, index).scrollIntoView({ block: 'nearest' });
   const centre = centreOf(index);
   moveLens(centre.x, centre.y);
 }
@@ -349,11 +391,15 @@ addEventListener('pointerdown', (event) => {
     moveLens(event.clientX, event.clientY - TOUCH_LIFT);
   }
 });
-addEventListener('scroll', () => {
-  if (inspecting) {
-    moveLens(lens.x, lens.y);
-  }
-}, { passive: true });
+addEventListener(
+  'scroll',
+  () => {
+    if (inspecting) {
+      moveLens(lens.x, lens.y);
+    }
+  },
+  { passive: true },
+);
 
 addEventListener('keydown', (event) => {
   if (!inspecting || dialog.open || event.altKey || event.ctrlKey || event.metaKey) {
@@ -370,7 +416,7 @@ addEventListener('keydown', (event) => {
 
   if (event.key === 'Enter' && activeIndex >= 0) {
     event.preventDefault();
-    openHex(slots[activeIndex]!, hexes[activeIndex]);
+    openHex(itemAt(slots, activeIndex), itemAt(hexes, activeIndex));
     return;
   }
 
@@ -414,14 +460,14 @@ dialog.addEventListener('close', () => {
   openFrom = null;
   module.setActive(lit);
   delete module.element.dataset.open;
-  hex.querySelector('.hex-inner')!.append(module.element);
+  findIn(hex, '.hex-inner').append(module.element);
   hex.focus({ preventScroll: true });
 
   if (inspecting) {
     moveLens(lens.x, lens.y);
   }
 });
-dialog.querySelector('.close-hex')!.addEventListener('click', () => dialog.close());
+findIn(dialog, '.close-hex').addEventListener('click', () => dialog.close());
 
 let lit = false;
 const lights = createLights(comb, grid, signal);
@@ -455,6 +501,6 @@ unlockWhenEarned(bulb);
 keepHinting(toggle, () => !inspecting && !lit);
 keepHinting(bulb, () => !bulb.hidden && !lit);
 
-document.querySelector<HTMLElement>('.inspect-bar')!.hidden = false;
+findIn<HTMLElement>(document, '.inspect-bar').hidden = false;
 applyAccess();
 layout();

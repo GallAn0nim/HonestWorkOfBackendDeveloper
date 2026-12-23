@@ -1,29 +1,56 @@
 import { api } from './engine';
 import { logRow } from './logsPanel';
-import { formatSpanMs, formatTimestamp, icons, panelTools, POLL_MS, SHORT_TRACE_LENGTH, type LogEntry } from './observability';
-import { barsOf, ENQUEUE_SPAN, epochMs, journeyOf, stagesOf, statusOf, WORKER_SPAN, type Bar, type Journey, type TraceSpan, type TraceStatus } from './traceJourney';
+import {
+  formatSpanMs,
+  formatTimestamp,
+  icons,
+  panelTools,
+  POLL_MS,
+  SHORT_TRACE_LENGTH,
+  type LogEntry,
+} from './observability';
+import {
+  barsOf,
+  ENQUEUE_SPAN,
+  epochMs,
+  journeyOf,
+  stagesOf,
+  statusOf,
+  WORKER_SPAN,
+  type Bar,
+  type Journey,
+  type TraceSpan,
+  type TraceStatus,
+} from './traceJourney';
+import { findIn, itemAt } from './lookups';
 
-interface TraceRun {
+type TraceRun = {
   runId: string;
   startedAt: string;
   requests: number;
   finished: number;
-}
+};
 
-interface TraceDetail {
+type TraceDetail = {
   runId: string;
   spans: TraceSpan[];
   logs: LogEntry[];
-}
+};
 
-interface TraceEvents {
+type TraceEvents = {
   onFailure(error: unknown): void;
   onOpenLogs(traceId: string): void;
-}
+};
 
 const TRACES_URL = '/api/observability/traces';
 const MIN_SPAN_PERCENT = 0.6;
-const STATUS_TONE: Record<TraceStatus, string> = { SUCCESS: 'ok', REJECTED: 'warn', PROCESSING: 'muted', QUEUED: 'muted', FAILED: 'bad' };
+const STATUS_TONE: Record<TraceStatus, string> = {
+  SUCCESS: 'ok',
+  REJECTED: 'warn',
+  PROCESSING: 'muted',
+  QUEUED: 'muted',
+  FAILED: 'bad',
+};
 const STAGES = ['HTTP', 'CHANNEL', 'WORKER', 'DATABASE'];
 const OUTCOME_TEXT: Record<TraceStatus, string> = {
   SUCCESS: 'purchased',
@@ -63,7 +90,9 @@ export const traceMarkup = `
     </div>
   </section>`;
 
-const isSpan = (span?: TraceSpan): span is TraceSpan => span !== undefined;
+function isSpan(span?: TraceSpan): span is TraceSpan {
+  return span !== undefined;
+}
 
 function barTiming(bar: Bar, origin: number, running: boolean) {
   if (bar.kind === 'outcome') {
@@ -94,7 +123,13 @@ export function createTracePanel(element: HTMLElement, { onFailure, onOpenLogs }
   function fillRuns(runs: TraceRun[]) {
     const options = [
       new Option('Latest run', ''),
-      ...runs.map((run) => new Option(`${formatTimestamp(new Date(run.startedAt))} · ${run.finished}/${run.requests} processed`, run.runId)),
+      ...runs.map(
+        (run) =>
+          new Option(
+            `${formatTimestamp(new Date(run.startedAt))} · ${run.finished}/${run.requests} processed`,
+            run.runId,
+          ),
+      ),
     ];
     const listed = options.map((option) => `${option.value} ${option.text}`).join('|');
 
@@ -108,16 +143,18 @@ export function createTracePanel(element: HTMLElement, { onFailure, onOpenLogs }
 
   function drawRequests(spans: TraceSpan[], customers: number[]) {
     if (requestGroup.children.length !== customers.length) {
-      requestGroup.replaceChildren(...customers.map(() => {
-        const button = document.createElement('button');
-        button.type = 'button';
+      requestGroup.replaceChildren(
+        ...customers.map(() => {
+          const button = document.createElement('button');
+          button.type = 'button';
 
-        return button;
-      }));
+          return button;
+        }),
+      );
     }
 
     [...requestGroup.querySelectorAll('button')].forEach((button, index) => {
-      const number = customers[index];
+      const number = itemAt(customers, index);
       const status = statusOf(journeyOf(spans, number));
       button.dataset.customer = String(number);
       button.textContent = String(number).padStart(2, '0');
@@ -131,22 +168,28 @@ export function createTracePanel(element: HTMLElement, { onFailure, onOpenLogs }
   function drawSummary(journey: Journey) {
     const { enqueue, worker } = journey;
     const status = statusOf(journey);
-    const finished = enqueue && worker?.durationMs !== undefined;
+    const lifecycleMs =
+      enqueue && worker?.durationMs !== undefined
+        ? epochMs(worker.start) + worker.durationMs - epochMs(enqueue.start)
+        : undefined;
     put('trace-request', `#${String(journey.customer).padStart(2, '0')}`);
     put('trace-id', enqueue ? `trace ${enqueue.traceId.slice(0, SHORT_TRACE_LENGTH)}` : '–');
-    find<HTMLElement>('[data-k="trace-id"]').title = enqueue ? `traceId ${enqueue.traceId} · spanId ${enqueue.spanId}` : '';
+    find<HTMLElement>('[data-k="trace-id"]').title = enqueue
+      ? `traceId ${enqueue.traceId} · spanId ${enqueue.spanId}`
+      : '';
     put('trace-status', status);
     find('[data-k="trace-status"]').className = STATUS_TONE[status];
     put('trace-outcome', OUTCOME_TEXT[status]);
-    put('trace-lifecycle', finished ? formatSpanMs(epochMs(worker.start) + worker.durationMs! - epochMs(enqueue.start)) : '–');
+    put('trace-lifecycle', formatSpanMs(lifecycleMs));
     put('trace-wait', formatSpanMs(worker?.queueWaitMs));
     put('trace-worker', formatSpanMs(worker?.durationMs));
   }
 
   function drawFlow(journey: Journey) {
     stagesOf(journey).forEach((stage, index) => {
-      flowStages[index].dataset.state = stage.state;
-      flowStages[index].querySelector('small')!.textContent = stage.caption;
+      const flowStage = itemAt(flowStages, index);
+      flowStage.dataset.state = stage.state;
+      findIn(flowStage, 'small').textContent = stage.caption;
     });
 
     const { request, worker } = journey;
@@ -156,9 +199,10 @@ export function createTracePanel(element: HTMLElement, { onFailure, onOpenLogs }
       return;
     }
 
-    const decided = worker?.durationMs === undefined
-      ? 'business outcome pending'
-      : `worker decided at +${formatSpanMs(epochMs(worker.start) + worker.durationMs - epochMs(request.start))}`;
+    const decided =
+      worker?.durationMs === undefined
+        ? 'business outcome pending'
+        : `worker decided at +${formatSpanMs(epochMs(worker.start) + worker.durationMs - epochMs(request.start))}`;
     put('trace-handoff', `Async handoff: HTTP accepted at +${formatSpanMs(request.durationMs)} · ${decided}`);
   }
 
@@ -168,35 +212,47 @@ export function createTracePanel(element: HTMLElement, { onFailure, onOpenLogs }
     const end = Math.max(...bars.map((bar) => bar.start + (bar.durationMs ?? 0)));
     const total = Math.max(end - origin, Number.EPSILON);
     put('trace-total', `${formatSpanMs(end - origin)} shown`);
-    waterfall.replaceChildren(...bars.map((bar) => {
-      const row = document.createElement('li');
-      const left = ((bar.start - origin) / total) * 100;
-      const running = bar.kind === 'span' && bar.durationMs === undefined;
-      const width = bar.kind === 'outcome' || running ? 100 - left : Math.max(MIN_SPAN_PERCENT, ((bar.durationMs ?? 0) / total) * 100);
-      row.dataset.source = bar.source;
-      row.dataset.kind = running ? 'running' : bar.kind;
-      row.toggleAttribute('data-failed', bar.failed === true);
+    waterfall.replaceChildren(
+      ...bars.map((bar) => {
+        const row = document.createElement('li');
+        const left = ((bar.start - origin) / total) * 100;
+        const running = bar.kind === 'span' && bar.durationMs === undefined;
+        const width =
+          bar.kind === 'outcome' || running
+            ? 100 - left
+            : Math.max(MIN_SPAN_PERCENT, ((bar.durationMs ?? 0) / total) * 100);
+        row.dataset.source = bar.source;
+        row.dataset.kind = running ? 'running' : bar.kind;
+        row.toggleAttribute('data-failed', bar.failed === true);
 
-      if (bar.tone) {
-        row.classList.add(bar.tone);
-      }
+        if (bar.tone) {
+          row.classList.add(bar.tone);
+        }
 
-      row.style.setProperty('--depth', String(bar.depth));
-      row.title = `${bar.source} · starts at +${formatSpanMs(bar.start - origin)}`;
-      row.innerHTML = '<span class="name"></span><span class="track"><span class="bar"></span></span><span class="ms"></span>';
-      row.querySelector('.name')!.textContent = bar.label;
-      row.querySelector<HTMLElement>('.bar')!.style.cssText = `left: ${left}%; width: ${Math.min(width, 100 - left)}%`;
-      row.querySelector('.ms')!.textContent = barTiming(bar, origin, running);
+        row.style.setProperty('--depth', String(bar.depth));
+        row.title = `${bar.source} · starts at +${formatSpanMs(bar.start - origin)}`;
+        row.innerHTML =
+          '<span class="name"></span><span class="track"><span class="bar"></span></span><span class="ms"></span>';
+        findIn(row, '.name').textContent = bar.label;
+        findIn<HTMLElement>(row, '.bar').style.cssText = `left: ${left}%; width: ${Math.min(width, 100 - left)}%`;
+        findIn(row, '.ms').textContent = barTiming(bar, origin, running);
 
-      return row;
-    }));
+        return row;
+      }),
+    );
   }
 
   function drawTraceLogs(logs: LogEntry[], { request, enqueue, processRequest, worker, database }: Journey) {
-    const sources = new Map([request, enqueue, processRequest, worker, ...database].filter(isSpan).map((span) => [span.spanId, span.source]));
-    const entries = logs.filter((entry) => entry.spanId && sources.has(entry.spanId));
-    traceLog.replaceChildren(...entries.map((entry) => logRow(entry, sources.get(entry.spanId!))));
-    put('trace-log-count', `${entries.length} entries`);
+    const sources = new Map(
+      [request, enqueue, processRequest, worker, ...database].filter(isSpan).map((span) => [span.spanId, span.source]),
+    );
+    const rows = logs.flatMap((entry) => {
+      const source = sources.get(entry.spanId ?? '');
+
+      return source ? [logRow(entry, source)] : [];
+    });
+    traceLog.replaceChildren(...rows);
+    put('trace-log-count', `${rows.length} entries`);
   }
 
   function drawTrace(detail: TraceDetail | null) {
@@ -209,7 +265,7 @@ export function createTracePanel(element: HTMLElement, { onFailure, onOpenLogs }
     drawnTrace = signature;
     trace = detail;
     const enqueues = detail?.spans.filter((span) => span.name === ENQUEUE_SPAN) ?? [];
-    const customers = enqueues.map((span) => span.customer!).sort((first, second) => first - second);
+    const customers = enqueues.flatMap((span) => span.customer ?? []).sort((first, second) => first - second);
     tracePanel.toggleAttribute('data-empty', customers.length === 0);
 
     if (!detail || customers.length === 0) {
@@ -219,11 +275,14 @@ export function createTracePanel(element: HTMLElement, { onFailure, onOpenLogs }
     }
 
     if (!customers.includes(customer)) {
-      customer = customers[0];
+      customer = itemAt(customers, 0);
     }
 
     const finished = detail.spans.filter((span) => span.name === WORKER_SPAN && span.durationMs !== undefined).length;
-    put('trace-note', `Run ${detail.runId.slice(0, SHORT_TRACE_LENGTH)} · ${finished}/${customers.length} processed · read-only, races start in 06 / RACE`);
+    put(
+      'trace-note',
+      `Run ${detail.runId.slice(0, SHORT_TRACE_LENGTH)} · ${finished}/${customers.length} processed · read-only, races start in 06 / RACE`,
+    );
     const journey = journeyOf(detail.spans, customer);
     drawRequests(detail.spans, customers);
     drawSummary(journey);
@@ -233,7 +292,7 @@ export function createTracePanel(element: HTMLElement, { onFailure, onOpenLogs }
   }
 
   async function refresh() {
-    const runs: TraceRun[] = await api(TRACES_URL, AbortSignal.timeout(POLL_MS));
+    const runs = await api<TraceRun[]>(TRACES_URL, AbortSignal.timeout(POLL_MS));
 
     if (pinnedRun && !runs.some((run) => run.runId === pinnedRun)) {
       pinnedRun = null;
@@ -241,7 +300,7 @@ export function createTracePanel(element: HTMLElement, { onFailure, onOpenLogs }
 
     fillRuns(runs);
     const runId = pinnedRun ?? runs[0]?.runId;
-    drawTrace(runId ? await api(`${TRACES_URL}/${runId}`, AbortSignal.timeout(POLL_MS)) : null);
+    drawTrace(runId ? await api<TraceDetail>(`${TRACES_URL}/${runId}`, AbortSignal.timeout(POLL_MS)) : null);
   }
 
   function load() {

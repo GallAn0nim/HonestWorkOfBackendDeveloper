@@ -1,5 +1,15 @@
 import { api } from './engine';
-import { formatCount, formatTimestamp, icons, MAX_ROWS, panelTools, POLL_MS, SHORT_TRACE_LENGTH, type LogEntry } from './observability';
+import {
+  formatCount,
+  formatTimestamp,
+  icons,
+  MAX_ROWS,
+  panelTools,
+  POLL_MS,
+  SHORT_TRACE_LENGTH,
+  type LogEntry,
+} from './observability';
+import { findIn } from './lookups';
 
 const LOGS_URL = '/api/observability/logs';
 const LOG_HISTORY_URL = '/api/observability/logs/history';
@@ -33,19 +43,21 @@ export function logRow(entry: LogEntry, source = entry.module) {
     { className: 'source', text: `[${source}]` },
     { className: 'message', text: entry.message },
   ];
-  row.append(...parts.map(({ className, text }) => {
-    const part = document.createElement('span');
-    part.className = className;
-    part.textContent = text;
+  row.append(
+    ...parts.map(({ className, text }) => {
+      const part = document.createElement('span');
+      part.className = className;
+      part.textContent = text;
 
-    return part;
-  }));
+      return part;
+    }),
+  );
   if (entry.traceId) {
     const trace = document.createElement('span');
     trace.className = 'trace';
     trace.textContent = ` trace=${entry.traceId.slice(0, SHORT_TRACE_LENGTH)}`;
     trace.title = `traceId ${entry.traceId} · spanId ${entry.spanId}`;
-    row.querySelector('.message')!.append(trace);
+    findIn(row, '.message').append(trace);
   }
 
   return row;
@@ -148,8 +160,12 @@ export function createLogsPanel(element: HTMLElement) {
 
     loadingOlder = true;
     const requested = history;
-    const before = rows.length ? `&before=${rows[0].entry.id}` : '';
-    const entries: LogEntry[] | null = await api(`${LOG_HISTORY_URL}?size=${LOG_PAGE_SIZE}${before}`, AbortSignal.timeout(POLL_MS)).catch(() => null);
+    const oldest = rows[0];
+    const before = oldest ? `&before=${oldest.entry.id}` : '';
+    const entries = await api<LogEntry[]>(
+      `${LOG_HISTORY_URL}?size=${LOG_PAGE_SIZE}${before}`,
+      AbortSignal.timeout(POLL_MS),
+    ).catch(() => null);
     loadingOlder = false;
 
     if (requested !== history) {
@@ -274,10 +290,14 @@ export function createLogsPanel(element: HTMLElement) {
   [search, moduleFilter, levelFilter].forEach((filter) => filter.addEventListener('input', applyFilters));
   pauseButton.addEventListener('click', () => setPaused(!paused));
   find('[data-a=clear]').addEventListener('click', clearLogs);
-  log.addEventListener('scroll', () => {
-    following = log.scrollTop <= FOLLOW_SLACK_PX;
-    loadOlderIfNear();
-  }, { passive: true });
+  log.addEventListener(
+    'scroll',
+    () => {
+      following = log.scrollTop <= FOLLOW_SLACK_PX;
+      loadOlderIfNear();
+    },
+    { passive: true },
+  );
 
   return { connect, disconnect, settle, searchFor };
 }

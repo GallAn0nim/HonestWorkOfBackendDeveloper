@@ -36,7 +36,13 @@ describe('parseInput (input from the API)', () => {
     expect(parseInput([10, 89, 50], 3)).toEqual([10, 89, 50]);
   });
 
-  it.each([{ input: [1, 2] }, { input: [1, 2.5, 3] }, { input: [1, -1, 3] }, { input: [1, 101, 3] }, { input: '1,2,3' }])('rejects $input', ({ input }) => {
+  it.each([
+    { input: [1, 2] },
+    { input: [1, 2.5, 3] },
+    { input: [1, -1, 3] },
+    { input: [1, 101, 3] },
+    { input: '1,2,3' },
+  ])('rejects $input', ({ input }) => {
     expect(() => parseInput(input, 3)).toThrow();
   });
 });

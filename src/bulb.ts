@@ -30,32 +30,48 @@ export function unlockWhenEarned(bulb: HTMLButtonElement) {
     }
   }, BULB_TICK_MS);
 
-  addEventListener('click', () => {
-    clicks += 1;
+  addEventListener(
+    'click',
+    () => {
+      clicks += 1;
 
-    if (clicks >= BULB_CLICKS) {
-      unlockBulb();
-    }
-  }, { capture: true, signal: bulbLock.signal });
+      if (clicks >= BULB_CLICKS) {
+        unlockBulb();
+      }
+    },
+    { capture: true, signal: bulbLock.signal },
+  );
 
-  addEventListener('keydown', (event) => {
-    if (event.ctrlKey && event.altKey && event.shiftKey && event.code === 'KeyO') {
-      unlockBulb();
-    }
-  }, { signal: bulbLock.signal });
+  addEventListener(
+    'keydown',
+    (event) => {
+      if (event.ctrlKey && event.altKey && event.shiftKey && event.code === 'KeyO') {
+        unlockBulb();
+      }
+    },
+    { signal: bulbLock.signal },
+  );
 }
 
 export function keepHinting(button: HTMLButtonElement, idle: () => boolean) {
-  setTimeout(() => {
-    if (idle()) {
-      button.animate([{
-        offset: 0.5,
-        color: `rgb(${LIGHT_COLOR})`,
-        borderColor: `rgba(${LIGHT_COLOR}, 0.6)`,
-        boxShadow: `0 0 12px rgba(${LIGHT_COLOR}, 0.35)`,
-      }], { duration: HINT_GLOW_MS, easing: 'ease-in-out' });
-    }
+  setTimeout(
+    () => {
+      if (idle()) {
+        button.animate(
+          [
+            {
+              offset: 0.5,
+              color: `rgb(${LIGHT_COLOR})`,
+              borderColor: `rgba(${LIGHT_COLOR}, 0.6)`,
+              boxShadow: `0 0 12px rgba(${LIGHT_COLOR}, 0.35)`,
+            },
+          ],
+          { duration: HINT_GLOW_MS, easing: 'ease-in-out' },
+        );
+      }
 
-    keepHinting(button, idle);
-  }, HINT_MIN_MS + Math.random() * (HINT_MAX_MS - HINT_MIN_MS));
+      keepHinting(button, idle);
+    },
+    HINT_MIN_MS + Math.random() * (HINT_MAX_MS - HINT_MIN_MS),
+  );
 }

@@ -1,6 +1,7 @@
 import { formatClock, formatCount, formatMs, formatPercent, panelTools } from './observability';
+import { findIn, itemAt } from './lookups';
 
-interface EndpointMetrics {
+type EndpointMetrics = {
   method: string;
   route: string;
   requests: number;
@@ -9,15 +10,19 @@ interface EndpointMetrics {
   p95Ms?: number;
   errorRate?: number;
   rpsSeries?: number[];
-}
+};
 
-export interface MetricsSnapshot {
+export type MetricsSnapshot = {
   overview: { requests: number; rps: number; averageMs?: number; p95Ms?: number; errorRate?: number };
   rps: number[];
   endpoints: EndpointMetrics[];
-}
+};
 
-const RANGES = [{ seconds: 60, label: '1m' }, { seconds: 300, label: '5m' }, { seconds: 900, label: '15m' }];
+const RANGES = [
+  { seconds: 60, label: '1m' },
+  { seconds: 300, label: '5m' },
+  { seconds: 900, label: '15m' },
+];
 const CHART = { height: 150, left: 34, right: 68, top: 14, bottom: 24 };
 const CHART_TICKS = 5;
 const CLOCK_TICK_PX = 80;
@@ -75,7 +80,9 @@ function compareNote(count: number, full: boolean) {
   return 'select rows to compare';
 }
 
-const keyOf = (endpoint: EndpointMetrics) => `${endpoint.method} ${endpoint.route}`;
+function keyOf(endpoint: EndpointMetrics) {
+  return `${endpoint.method} ${endpoint.route}`;
+}
 
 function errorClass(rate?: number) {
   if (rate === undefined) {
@@ -92,7 +99,7 @@ function errorClass(rate?: number) {
 function niceCeiling(value: number) {
   const magnitude = 10 ** Math.floor(Math.log10(value));
 
-  return [1, 2, 5, 10].map((step) => step * magnitude).find((candidate) => candidate >= value)!;
+  return [1, 2, 5, 10].map((step) => step * magnitude).find((candidate) => candidate >= value) ?? 10 * magnitude;
 }
 
 export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
@@ -106,15 +113,17 @@ export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
   const totalLabel = document.createElement('span');
   totalLabel.className = 'legend-total';
   totalLabel.textContent = 'all traffic';
-  let range = RANGES[0].seconds;
+  let range = itemAt(RANGES, 0).seconds;
 
   function setPath(selector: string, path: string) {
-    const target = chart.querySelector<SVGPathElement>(selector)!;
+    const target = findIn<SVGPathElement>(chart, selector);
     target.setAttribute('d', path);
     target.style.setProperty('d', `path("${path}")`);
   }
 
-  const plotWidth = () => chart.clientWidth - CHART.left - CHART.right;
+  function plotWidth() {
+    return chart.clientWidth - CHART.left - CHART.right;
+  }
 
   function drawGrid(top: number) {
     const plotHeight = CHART.height - CHART.top - CHART.bottom;
@@ -143,15 +152,20 @@ export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
     }));
   }
 
-  const lineThrough = (points: { x: number; y: number }[]) => points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ');
+  function lineThrough(points: { x: number; y: number }[]) {
+    return points
+      .map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
+      .join(' ');
+  }
 
   function drawChart({ rps: series, endpoints }: MetricsSnapshot) {
     const top = niceCeiling(Math.max(MIN_CHART_RPS, ...series) * CHART_HEADROOM);
     const points = pointsOf(series, top);
     const line = lineThrough(points);
     const baseline = CHART.height - CHART.bottom;
-    const area = `${line} L${points[points.length - 1].x} ${baseline} L${points[0].x} ${baseline} Z`;
-    const last = points[points.length - 1];
+    const first = itemAt(points, 0);
+    const last = itemAt(points, points.length - 1);
+    const area = `${line} L${last.x} ${baseline} L${first.x} ${baseline} Z`;
 
     drawGrid(top);
     setPath('.line', line);
@@ -160,20 +174,21 @@ export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
       const endpoint = endpoints.find((candidate) => keyOf(candidate) === key);
       setPath(`.series-${slot}`, key ? lineThrough(pointsOf(endpoint?.rpsSeries ?? series.map(() => 0), top)) : '');
     });
-    chart.querySelector('.tip')!.setAttribute('cx', String(last.x));
-    chart.querySelector('.tip')!.setAttribute('cy', String(last.y));
-    const label = chart.querySelector('.tip-label')!;
+    findIn(chart, '.tip').setAttribute('cx', String(last.x));
+    findIn(chart, '.tip').setAttribute('cy', String(last.y));
+    const label = findIn(chart, '.tip-label');
     label.setAttribute('x', String(chart.clientWidth - 2));
     label.setAttribute('y', String(Math.max(CHART.top + 8, last.y - 8)));
-    label.textContent = `${series[series.length - 1].toFixed(1)} rps`;
+    label.textContent = `${itemAt(series, series.length - 1).toFixed(1)} rps`;
   }
 
   function createRow(endpoint: EndpointMetrics) {
     const row = document.createElement('tr');
     row.dataset.key = keyOf(endpoint);
-    row.innerHTML = '<td><button type="button" class="route-toggle" aria-pressed="false"><span class="dot"></span><span class="route"></span></button></td><td><span class="method"></span></td><td></td><td></td><td></td><td></td><td><span></span></td>';
-    row.querySelector('.route')!.textContent = endpoint.route;
-    const method = row.querySelector('.method')!;
+    row.innerHTML =
+      '<td><button type="button" class="route-toggle" aria-pressed="false"><span class="dot"></span><span class="route"></span></button></td><td><span class="method"></span></td><td></td><td></td><td></td><td></td><td><span></span></td>';
+    findIn(row, '.route').textContent = endpoint.route;
+    const method = findIn(row, '.method');
     method.textContent = endpoint.method;
     method.classList.add(`method-${endpoint.method.toLowerCase()}`);
 
@@ -181,12 +196,12 @@ export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
   }
 
   function fillRow(row: HTMLTableRowElement, endpoint: EndpointMetrics) {
-    const cells = row.cells;
-    cells[2].textContent = formatCount(endpoint.requests);
-    cells[3].textContent = endpoint.rps.toFixed(1);
-    cells[4].textContent = formatMs(endpoint.p50Ms);
-    cells[5].textContent = formatMs(endpoint.p95Ms);
-    const errors = cells[6].firstElementChild!;
+    const { cells } = row;
+    itemAt(cells, 2).textContent = formatCount(endpoint.requests);
+    itemAt(cells, 3).textContent = endpoint.rps.toFixed(1);
+    itemAt(cells, 4).textContent = formatMs(endpoint.p50Ms);
+    itemAt(cells, 5).textContent = formatMs(endpoint.p95Ms);
+    const errors = findIn(itemAt(cells, 6), 'span');
     errors.textContent = formatPercent(endpoint.errorRate);
     errors.className = errorClass(endpoint.errorRate);
   }
@@ -211,10 +226,10 @@ export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
     const count = compared.filter((key) => key !== null).length;
     tableRows.forEach((row, key) => {
       const slot = compared.indexOf(key);
-      const toggle = row.querySelector('.route-toggle')!;
+      const toggle = findIn(row, '.route-toggle');
       toggle.setAttribute('aria-pressed', String(slot >= 0));
       toggle.setAttribute('aria-disabled', String(slot < 0 && full));
-      row.querySelector('.dot')!.className = slot >= 0 ? `dot series-${slot}` : 'dot';
+      findIn(row, '.dot').className = slot >= 0 ? `dot series-${slot}` : 'dot';
     });
     chart.toggleAttribute('data-compare', count > 0);
     put('compare', compareNote(count, full));
@@ -229,7 +244,7 @@ export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
       chip.dataset.key = key;
       chip.setAttribute('aria-label', `Remove ${key} from chart`);
       chip.innerHTML = '<span class="dot"></span><span></span> ✕';
-      chip.children[1].textContent = key;
+      itemAt(chip.children, 1).textContent = key;
 
       return [chip];
     });
@@ -273,12 +288,16 @@ export function createMetricsPanel(element: HTMLElement, onRange: () => void) {
 
   function selectRange(seconds: number) {
     range = seconds;
-    element.querySelectorAll<HTMLButtonElement>('[data-range]').forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.range) === seconds)));
+    element
+      .querySelectorAll<HTMLButtonElement>('[data-range]')
+      .forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.range) === seconds)));
 
     onRange();
   }
 
-  element.querySelectorAll<HTMLButtonElement>('[data-range]').forEach((button) => button.addEventListener('click', () => selectRange(Number(button.dataset.range))));
+  element
+    .querySelectorAll<HTMLButtonElement>('[data-range]')
+    .forEach((button) => button.addEventListener('click', () => selectRange(Number(button.dataset.range))));
   tableBody.addEventListener('click', (event) => {
     const key = (event.target as Element).closest<HTMLElement>('tr')?.dataset.key;
 

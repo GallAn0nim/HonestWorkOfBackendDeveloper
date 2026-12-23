@@ -1,5 +1,6 @@
 import { edgesOf, type Edge, type Honeycomb, type Point } from './honeycomb';
 import { reducedMotion, SIGNAL_MS, type SignalRun } from './signals';
+import { itemAt, present } from './lookups';
 
 const LIGHT_FADE_MS = 600;
 const DARK_VEIL = 0.98;
@@ -16,21 +17,29 @@ export function createLights(comb: HTMLElement, grid: () => Honeycomb, signal: (
   const lightsCanvas = document.createElement('canvas');
   lightsCanvas.className = 'lights';
   comb.append(lightsCanvas);
-  const lights = lightsCanvas.getContext('2d')!;
+  const lights = present(lightsCanvas.getContext('2d'), '2d context');
   const edgeStrokes = document.createElement('canvas');
-  const strokes = edgeStrokes.getContext('2d')!;
+  const strokes = present(edgeStrokes.getContext('2d'), '2d context');
 
-  function strokeEdges(points: Point[], edges: Edge[], brightness: (index: number) => number, width: number, reach: number) {
+  function strokeEdges(
+    points: Point[],
+    edges: Edge[],
+    brightness: (index: number) => number,
+    width: number,
+    reach: number,
+  ) {
     edgeStrokes.width = lightsCanvas.width;
     edgeStrokes.height = lightsCanvas.height;
     strokes.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, reach * devicePixelRatio, reach * devicePixelRatio);
     strokes.lineWidth = width;
     strokes.lineCap = 'round';
     edges.forEach((edge, index) => {
+      const from = itemAt(points, edge.from);
+      const to = itemAt(points, edge.to);
       strokes.globalAlpha = brightness(index);
       strokes.beginPath();
-      strokes.moveTo(points[edge.from].x, points[edge.from].y);
-      strokes.lineTo(points[edge.to].x, points[edge.to].y);
+      strokes.moveTo(from.x, from.y);
+      strokes.lineTo(to.x, to.y);
       strokes.stroke();
     });
   }
@@ -81,10 +90,10 @@ export function createLights(comb: HTMLElement, grid: () => Honeycomb, signal: (
     const edges = edgesOf(links);
     const startsAt = edges.map((edge) => Math.min(at(edge.from), at(edge.to)));
     const start = performance.now();
-    const frame = () => {
+    function frame() {
       const elapsed = performance.now() - start;
       paintLights(points, edges, (index) => {
-        const progress = Math.min(1, Math.max(0, (elapsed - startsAt[index]) / LIGHT_FADE_MS));
+        const progress = Math.min(1, Math.max(0, (elapsed - itemAt(startsAt, index)) / LIGHT_FADE_MS));
 
         return on ? progress : 1 - progress;
       });
@@ -95,7 +104,8 @@ export function createLights(comb: HTMLElement, grid: () => Honeycomb, signal: (
       }
 
       comb.classList.toggle('lit', on);
-    };
+    }
+
     frame();
     comb.classList.add('lit');
   }

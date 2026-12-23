@@ -1,11 +1,24 @@
 import { api, createSpeed, failureText, speedControl } from './engine';
-import { checkRace, fromApi, replay, SIZE, SOLVERS, toRacer, wallPath, type Maze, type Racer, type Solver } from './maze';
+import {
+  checkRace,
+  fromApi,
+  replay,
+  SIZE,
+  SOLVERS,
+  toRacer,
+  wallPath,
+  type Maze,
+  type Racer,
+  type Solver,
+} from './maze';
+import { findIn, itemAt } from './lookups';
 
 const RACER_COUNT = 5;
 const TICK_MS = 25;
 const API_TIMEOUT_MS = 2000;
 const COLORS = ['#ffc21a', '#9b5cff', '#14e0c8', '#ff6a1a', '#ff3d5a'];
 
+type ServedRace = { maze: unknown; racers: { algorithm: string; steps: unknown }[]; winners: string[] };
 type Entrant = Racer & { solver: Solver; color: string };
 
 const markup = `
@@ -22,10 +35,12 @@ const markup = `
 function pickSolvers() {
   const pool = [...SOLVERS];
 
-  return Array.from({ length: RACER_COUNT }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return Array.from({ length: RACER_COUNT }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)).flat();
 }
 
-const names = (entrants: Entrant[]) => entrants.map((entrant) => entrant.solver.name).join(' and ');
+function names(entrants: Entrant[]) {
+  return entrants.map((entrant) => entrant.solver.name).join(' and ');
+}
 
 export function createMazeRace() {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -34,10 +49,10 @@ export function createMazeRace() {
   element.innerHTML = markup;
 
   const cells = [...element.querySelectorAll<HTMLElement>('.race-maze span')];
-  const walls = element.querySelector('.race-maze path')!;
-  const picks = element.querySelector<HTMLElement>('.race-picks')!;
-  const status = element.querySelector<HTMLElement>('.race-status')!;
-  const finishButton = element.querySelector<HTMLButtonElement>('[data-race=finish]')!;
+  const walls = findIn(element, '.race-maze path');
+  const picks = findIn<HTMLElement>(element, '.race-picks');
+  const status = findIn<HTMLElement>(element, '.race-status');
+  const finishButton = findIn<HTMLButtonElement>(element, '[data-race=finish]');
 
   let maze: Maze | null = null;
   let entrants: Entrant[] = [];
@@ -50,7 +65,7 @@ export function createMazeRace() {
   let raceId = 0;
   let active = false;
   let timer = 0;
-  const speed = createSpeed(element.querySelector('.speed')!, () => {
+  const speed = createSpeed(findIn(element, '.speed'), () => {
     clearInterval(timer);
     timer = 0;
     sync();
@@ -76,7 +91,9 @@ export function createMazeRace() {
     sync();
 
     try {
-      const body = await api('/api/maze/race', AbortSignal.timeout(API_TIMEOUT_MS), { algorithms: solvers.map((solver) => solver.key) });
+      const body = await api<ServedRace>('/api/maze/race', AbortSignal.timeout(API_TIMEOUT_MS), {
+        algorithms: solvers.map((solver) => solver.key),
+      });
 
       if (loadId !== raceId) {
         return;
@@ -84,7 +101,12 @@ export function createMazeRace() {
 
       const served = fromApi(body.maze);
 
-      if (served.width !== SIZE || served.height !== SIZE || !Array.isArray(body.racers) || !Array.isArray(body.winners)) {
+      if (
+        served.width !== SIZE ||
+        served.height !== SIZE ||
+        !Array.isArray(body.racers) ||
+        !Array.isArray(body.winners)
+      ) {
         throw new Error(`Bad race from API: ${JSON.stringify(body)}`);
       }
 
@@ -95,7 +117,11 @@ export function createMazeRace() {
           throw new Error(`Race from API is missing ${solver.key}`);
         }
 
-        return { ...toRacer(solver.key, replay(racer.steps, served.cells.length)), solver, color: COLORS[index] };
+        return {
+          ...toRacer(solver.key, replay(racer.steps, served.cells.length)),
+          solver,
+          color: itemAt(COLORS, index),
+        };
       });
 
       maze = served;
@@ -266,8 +292,8 @@ export function createMazeRace() {
     }
   }
 
-  element.querySelector('[data-race=finish]')!.addEventListener('click', runToFinish);
-  element.querySelector('[data-race=again]')!.addEventListener('click', load);
+  findIn(element, '[data-race=finish]').addEventListener('click', runToFinish);
+  findIn(element, '[data-race=again]').addEventListener('click', load);
   reducedMotion.addEventListener('change', sync);
 
   return {

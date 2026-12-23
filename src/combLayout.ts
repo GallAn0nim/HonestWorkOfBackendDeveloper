@@ -6,16 +6,23 @@ const PHONE_GUTTER = 16;
 const LENS_RADIUS_PER_HEX_HEIGHT = 0.75;
 const desktop = matchMedia('(min-width: 1080px)');
 
-interface CombLayout {
+type CombLayout = {
   lensRadius: number;
   centres: Point[];
-}
+};
 
-export function layoutComb(world: HTMLElement, header: HTMLElement, comb: HTMLElement, hexes: HTMLElement[]): CombLayout {
+export function layoutComb(
+  world: HTMLElement,
+  header: HTMLElement,
+  comb: HTMLElement,
+  hexes: HTMLElement[],
+): CombLayout {
   const rows = hexes.length / COLUMNS;
   const gap = desktop.matches ? 7 : 6;
   const margins = getComputedStyle(world);
-  const widthLeft = desktop.matches ? innerWidth - header.offsetWidth - parseFloat(margins.marginRight) : innerWidth - PHONE_GUTTER;
+  const widthLeft = desktop.matches
+    ? innerWidth - header.offsetWidth - parseFloat(margins.marginRight)
+    : innerWidth - PHONE_GUTTER;
   const heightLeft = desktop.matches ? innerHeight - world.offsetTop - parseFloat(margins.marginBottom) : Infinity;
   const widestHex = desktop.matches ? 392 : 156;
   const widthFit = (widthLeft - (COLUMNS - 1) * gap) / COLUMNS;
