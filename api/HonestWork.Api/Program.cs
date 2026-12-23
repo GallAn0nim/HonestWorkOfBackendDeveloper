@@ -9,65 +9,24 @@ using HonestWork.Api.Features.Quotes;
 using HonestWork.Api.Features.Race;
 using HonestWork.Api.Features.Sorting;
 using HonestWork.Api.Shared;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
-using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<KestrelServerOptions>(builder.Configuration.GetSection("Kestrel"));
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
 builder.Services.AddOpenApi();
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
-    {
-        options.Cookie.SameSite = SameSiteMode.Strict;
-        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-        options.Events.OnRedirectToLogin = context =>
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Task.CompletedTask;
-        };
-    });
-builder.Services.AddAuthorization();
-builder.Services.AddApiRateLimiting(builder.Configuration);
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-
-    foreach (var network in builder.Configuration.GetSection("TrustedProxyNetworks").Get<string[]>() ?? [])
-    {
-        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
-    }
-});
-builder.Services.Configure<SortingOptions>(builder.Configuration.GetSection(SortingOptions.Section));
-builder.Services.Configure<MazeOptions>(builder.Configuration.GetSection(MazeOptions.Section));
-builder.Services.Configure<CvOptions>(builder.Configuration.GetSection(CvOptions.Section));
-builder.Services.Configure<CacheOptions>(builder.Configuration.GetSection(CacheOptions.Section));
-builder.Services.Configure<RaceOptions>(builder.Configuration.GetSection(RaceOptions.Section));
-builder.Services.Configure<ObservabilityOptions>(builder.Configuration.GetSection(ObservabilityOptions.Section));
-builder.Services.AddHybridCache();
-builder.Services.AddSingleton<SortingService>();
-builder.Services.AddSingleton<MazeService>();
-builder.Services.AddSingleton<CacheService>();
-builder.Services.AddSingleton<RaceService>();
-var connectionString = builder.Configuration.GetConnectionString("HonestWork")
-    ?? throw new InvalidOperationException("Set ConnectionStrings:HonestWork in user secrets or the ConnectionStrings__HonestWork environment variable.");
-builder.Services.AddDbContext<HonestWorkDbContext>(options => options.UseNpgsql(connectionString));
-builder.Services.AddSingleton<PasswordHasher<User>>();
-builder.Services.AddScoped<AuthService>();
-builder.Services.AddScoped<CvService>();
-builder.Services.AddScoped<QuoteService>();
-builder.Services.AddSingleton<LogStream>();
-builder.Services.AddSingleton<ILoggerProvider, LogStreamLoggerProvider>();
-builder.Services.AddSingleton<RequestMetrics>();
-builder.Services.AddSingleton<RaceTraces>();
-builder.Logging.AddFilter<LogStreamLoggerProvider>(null, LogLevel.None);
-builder.Logging.AddFilter<LogStreamLoggerProvider>("HonestWork", LogLevel.Information);
-builder.Logging.AddFilter<LogStreamLoggerProvider>("Microsoft.AspNetCore.Diagnostics", LogLevel.Error);
-builder.Logging.AddFilter<LogStreamLoggerProvider>("Microsoft.AspNetCore.Server.Kestrel", LogLevel.Error);
+builder.Services.AddApiRateLimiting();
+builder.Services.AddTrustedProxies(builder.Configuration);
+builder.Services.AddDatabase(builder.Configuration);
+builder.Services.AddAuth(builder.Environment);
+builder.Services.AddSorting();
+builder.Services.AddMazes();
+builder.Services.AddCache();
+builder.Services.AddRace();
+builder.Services.AddQuotes();
+builder.Services.AddCv();
+builder.AddObservability();
 
 if (!builder.Environment.IsDevelopment())
 {
@@ -79,15 +38,12 @@ if (!builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
-app.Services.GetRequiredService<RequestMetrics>();
-app.Services.GetRequiredService<RaceTraces>();
+app.StartObservability();
 app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
 {
-    using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<HonestWorkDbContext>().Database.Migrate();
-
+    app.Services.MigrateDatabase();
     app.MapOpenApi();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "HonestWork API"));
 }

@@ -257,7 +257,7 @@ public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory sco
         }
     }
 
-    private static async Task<Guid> CreateComic(HonestWorkDbContext database, CancellationToken token)
+    private async Task<Guid> CreateComic(HonestWorkDbContext database, CancellationToken token)
     {
         var comicId = Guid.NewGuid();
         await database.Database.ExecuteSqlAsync($"""DELETE FROM "RaceComics" WHERE "CreatedAt" < now() - interval '10 minutes'""", token);

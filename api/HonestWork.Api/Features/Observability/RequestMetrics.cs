@@ -39,20 +39,22 @@ public sealed class RequestMetrics : IDisposable
         listener.Start();
     }
 
-    public Result<MetricsSnapshot> Snapshot(int seconds)
+    public Result<MetricsSnapshot> Snapshot(int? seconds)
     {
-        if (!Ranges.Contains(seconds))
+        var range = seconds ?? settings.MetricsRangeSeconds;
+
+        if (!Ranges.Contains(range))
         {
             return new ValidationError("seconds", $"Use one of: {string.Join(", ", Ranges)}.");
         }
 
         var now = Environment.TickCount64;
-        var reading = Read(now - seconds * 1000L);
+        var reading = Read(now - range * 1000L);
         var window = reading.Window;
         var current = window.Count(sample => sample.At > now - settings.CurrentRpsSeconds * 1000L);
         var overview = new MetricsOverview(reading.Total, (double)current / settings.CurrentRpsSeconds, Average(window), Percentile(window, 0.95), ErrorRate(window));
 
-        return new MetricsSnapshot(overview, RpsChart(window, now, seconds), EndpointTable(window, reading.Lifetime, now, seconds));
+        return new MetricsSnapshot(overview, RpsChart(window, now, range), EndpointTable(window, reading.Lifetime, now, range));
     }
 
     public void Dispose()

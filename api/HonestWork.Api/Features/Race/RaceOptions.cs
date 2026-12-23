@@ -1,12 +1,26 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace HonestWork.Api.Features.Race;
 
 public class RaceOptions
 {
     public const string Section = "Race";
 
-    public int Customers { get; init; } = 20;
-    public int MaxConcurrentRaces { get; init; } = 2;
-    public int MaxPendingQueues { get; init; } = 50;
-    public int PendingQueueSeconds { get; init; } = 60;
-    public int TimeoutSeconds { get; init; } = 5;
+    [Range(1, int.MaxValue)]
+    public int Customers { get; init; }
+
+    [Range(0, int.MaxValue)]
+    public int MaxConcurrentRaces { get; init; }
+
+    [Range(0, int.MaxValue)]
+    public int MaxPendingQueues { get; init; }
+
+    [Range(1, int.MaxValue)]
+    public int PendingQueueSeconds { get; init; }
+
+    [Range(1, int.MaxValue)]
+    public int ComicRetentionMinutes { get; init; }
+
+    [Range(1, int.MaxValue)]
+    public int TimeoutSeconds { get; init; }
 }

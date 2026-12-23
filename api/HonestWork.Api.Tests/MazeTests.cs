@@ -9,13 +9,13 @@ public class MazeTests
 {
     static readonly string[] MayGiveUp = ["drunkmouse", "wallhugger"];
 
-    static readonly Maze[] BraidedMazes = Enumerable.Range(1, 20).Select(seed => MazeGenerator.Generate(new MazeOptions(), seed)).ToArray();
+    static readonly MazeOptions Limits = AppSettings.Read<MazeOptions>(MazeOptions.Section);
+
+    static readonly Maze[] BraidedMazes = Enumerable.Range(1, 20).Select(seed => MazeGenerator.Generate(Limits, seed)).ToArray();
 
     static readonly Maze[] PerfectMazes = Enumerable.Range(1, 20)
         .Select(seed => MazeGenerator.Generate(new MazeOptions { Width = 8, Height = 8, AdditionalPassagesPercent = 0 }, seed))
         .ToArray();
-
-    static readonly MazeOptions Limits = new();
 
     static readonly Maze WalledIn = new(3, 3, Enumerable.Repeat(Walls.All, 9).ToArray(), 0, 8, 0);
 

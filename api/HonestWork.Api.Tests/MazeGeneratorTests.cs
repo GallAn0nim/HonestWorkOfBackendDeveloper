@@ -4,7 +4,7 @@ namespace HonestWork.Api.Tests;
 
 public class MazeGeneratorTests
 {
-    static readonly MazeOptions Defaults = new();
+    static readonly MazeOptions Defaults = AppSettings.Read<MazeOptions>(MazeOptions.Section);
 
     static readonly Maze[] Mazes = Enumerable.Range(1, 20).Select(seed => MazeGenerator.Generate(Defaults, seed)).ToArray();
 
@@ -86,7 +86,7 @@ public class MazeGeneratorTests
     [Fact]
     public void Without_additional_passages_the_maze_is_perfect()
     {
-        var maze = MazeGenerator.Generate(new MazeOptions { AdditionalPassagesPercent = 0 }, 1);
+        var maze = MazeGenerator.Generate(new MazeOptions { Width = 30, Height = 30, AdditionalPassagesPercent = 0 }, 1);
         Assert.DoesNotContain(-1, maze.DistancesFrom(maze.Entrance));
         Assert.Equal(maze.Cells.Count - 1, Passages(maze));
     }
@@ -157,7 +157,7 @@ public class MazeGeneratorTests
     [Fact]
     public void Rectangular_mazes_are_connected()
     {
-        var maze = MazeGenerator.Generate(new MazeOptions { Width = 12, Height = 5 }, 1);
+        var maze = MazeGenerator.Generate(new MazeOptions { Width = 12, Height = 5, AdditionalPassagesPercent = 15 }, 1);
         Assert.Equal(12, maze.Width);
         Assert.Equal(5, maze.Height);
         Assert.Equal(60, maze.Cells.Count);
@@ -167,6 +167,6 @@ public class MazeGeneratorTests
     [Fact]
     public void Rejects_a_grid_narrower_than_two_cells()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => MazeGenerator.Generate(new MazeOptions { Width = 1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MazeGenerator.Generate(new MazeOptions { Width = 1, Height = 30 }));
     }
 }

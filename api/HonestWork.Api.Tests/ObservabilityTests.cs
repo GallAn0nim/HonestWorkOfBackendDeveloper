@@ -14,7 +14,7 @@ namespace HonestWork.Api.Tests;
 public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
 {
     static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
-    static readonly IOptions<ObservabilityOptions> Settings = Options.Create(new ObservabilityOptions());
+    static readonly IOptions<ObservabilityOptions> Settings = Options.Create(AppSettings.Read<ObservabilityOptions>(ObservabilityOptions.Section));
 
     readonly HttpClient client = factory.CreateClient();
 

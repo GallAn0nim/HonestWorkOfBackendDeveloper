@@ -4,7 +4,7 @@ namespace HonestWork.Api.Tests;
 
 public class CacheSessionTests
 {
-    static readonly CacheOptions Limits = new();
+    static readonly CacheOptions Limits = AppSettings.Read<CacheOptions>(CacheOptions.Section);
 
     static CacheMetrics Record(CacheSession session, params long[] times)
     {

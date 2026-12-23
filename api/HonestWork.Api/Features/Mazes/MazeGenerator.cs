@@ -2,7 +2,7 @@ namespace HonestWork.Api.Features.Mazes;
 
 public static class MazeGenerator
 {
-    private const int MinSize = 2;
+    public const int MinSize = 2;
 
     private static readonly Walls[] ForwardSides = [Walls.East, Walls.South];
 

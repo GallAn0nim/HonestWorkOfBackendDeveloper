@@ -42,16 +42,18 @@ public class LogStream(IOptions<ObservabilityOptions> options)
         }
     }
 
-    public Result<IReadOnlyList<LogEntry>> Page(long? before, int size)
+    public Result<IReadOnlyList<LogEntry>> Page(long? before, int? size)
     {
-        if (size < 1 || size > settings.LogMaxPageSize)
+        var pageSize = size ?? settings.LogPageSize;
+
+        if (pageSize < 1 || pageSize > settings.LogMaxPageSize)
         {
             return new ValidationError("size", $"Use a page size from 1 to {settings.LogMaxPageSize}.");
         }
 
         lock (gate)
         {
-            return history.Reverse().Where(entry => before is null || entry.Id < before).Take(size).ToList();
+            return history.Reverse().Where(entry => before is null || entry.Id < before).Take(pageSize).ToList();
         }
     }
 
