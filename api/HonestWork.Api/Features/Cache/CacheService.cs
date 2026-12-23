@@ -9,15 +9,6 @@ namespace HonestWork.Api.Features.Cache;
 
 public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory scopes, HybridCache cache, TimeProvider time, ILogger<CacheService> logger)
 {
-    private const string SalesQuery = """
-        SELECT c."Name" AS "Category", COUNT(*) AS "Orders", SUM(o."Quantity"::bigint * p."PriceCents") AS "Revenue"
-        FROM "SalesOrders" o
-        JOIN "SalesProducts" p ON p."Id" = o."ProductId"
-        JOIN "SalesCategories" c ON c."Id" = p."CategoryId"
-        GROUP BY c."Name"
-        ORDER BY "Revenue" DESC
-        """;
-
     private readonly CacheOptions settings = options.Value;
     private readonly ConcurrentDictionary<Guid, CacheSession> sessions = new();
     private readonly SemaphoreSlim queryLimit = new(options.Value.MaxConcurrentQueries);
@@ -50,27 +41,13 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
             LogCacheSwitch(sessionId, metrics);
         }
 
-        var queried = false;
-
         try
         {
-            var rows = metrics.CacheActive
-                ? await cache.GetOrCreateAsync(KeyOf(sessionId), async token =>
-                {
-                    queried = true;
-
-                    return await QuerySales(session, token);
-                }, entryOptions, cancellationToken: cancellationToken)
-                : await QuerySales(session, cancellationToken);
-            queried |= !metrics.CacheActive;
-
+            var report = await ReadReport(sessionId, session, metrics.CacheActive, cancellationToken);
             var latency = time.GetElapsedTime(started).TotalMilliseconds;
-            var cacheStatus = metrics.CacheActive ? (queried ? CacheStatus.Miss : CacheStatus.Hit) : CacheStatus.Disabled;
+            logger.ReportServed(sessionId, report.Source, report.CacheStatus, latency);
 
-            var source = queried ? ReportSource.PostgreSql : ReportSource.Cache;
-            logger.ReportServed(sessionId, source, cacheStatus, latency);
-
-            return new CacheResponse(source, cacheStatus, latency, metrics, rows);
+            return new CacheResponse(report.Source, report.CacheStatus, latency, metrics, report.Rows);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -119,16 +96,36 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
         if (metrics.CacheActive)
         {
             logger.CacheEnabled(sessionId, metrics.Rps);
+
             return;
         }
 
         logger.CacheDisabled(sessionId, metrics.Rps);
     }
 
+    private async Task<SalesReport> ReadReport(Guid sessionId, CacheSession session, bool cacheActive, CancellationToken cancellationToken)
+    {
+        if (!cacheActive)
+        {
+            return new SalesReport(await QuerySales(session, cancellationToken), ReportSource.PostgreSql, CacheStatus.Disabled);
+        }
+
+        var queried = false;
+        var rows = await cache.GetOrCreateAsync(KeyOf(sessionId), async token =>
+        {
+            queried = true;
+
+            return await QuerySales(session, token);
+        }, entryOptions, cancellationToken: cancellationToken);
+
+        return queried
+            ? new SalesReport(rows, ReportSource.PostgreSql, CacheStatus.Miss)
+            : new SalesReport(rows, ReportSource.Cache, CacheStatus.Hit);
+    }
+
     private async Task<SalesRow[]> QuerySales(CacheSession session, CancellationToken cancellationToken)
     {
-        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        budget.CancelAfter(TimeSpan.FromSeconds(settings.QueryTimeoutSeconds));
+        using var budget = TimeBudget.Start(settings.QueryTimeoutSeconds, cancellationToken);
         await queryLimit.WaitAsync(budget.Token);
 
         try
@@ -137,11 +134,20 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
             var database = scope.ServiceProvider.GetRequiredService<HonestWorkDbContext>();
             session.CountQuery();
 
-            return await database.Database.SqlQueryRaw<SalesRow>(SalesQuery).ToArrayAsync(budget.Token);
+            return await database.Database.SqlQuery<SalesRow>($"""
+                SELECT c."Name" AS "Category", COUNT(*) AS "Orders", SUM(o."Quantity"::bigint * p."PriceCents") AS "Revenue"
+                FROM "SalesOrders" o
+                JOIN "SalesProducts" p ON p."Id" = o."ProductId"
+                JOIN "SalesCategories" c ON c."Id" = p."CategoryId"
+                GROUP BY c."Name"
+                ORDER BY "Revenue" DESC
+                """).ToArrayAsync(budget.Token);
         }
         finally
         {
             queryLimit.Release();
         }
     }
+
+    private sealed record SalesReport(SalesRow[] Rows, ReportSource Source, CacheStatus CacheStatus);
 }

@@ -2,6 +2,8 @@ namespace HonestWork.Api.Features.Cache;
 
 public class CacheSession(long now)
 {
+    private const long RateWindowMilliseconds = 1000;
+
     private readonly Queue<long> arrivals = new();
     private readonly Lock gate = new();
     private long queries;
@@ -23,7 +25,7 @@ public class CacheSession(long now)
             arrivals.Enqueue(now);
             requests++;
 
-            while (now - arrivals.Peek() >= 1000)
+            while (now - arrivals.Peek() >= RateWindowMilliseconds)
             {
                 arrivals.Dequeue();
             }
