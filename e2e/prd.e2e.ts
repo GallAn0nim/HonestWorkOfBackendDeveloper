@@ -122,10 +122,13 @@ test.describe('3. Inspection on and off', () => {
     await page.locator('.inspect-btn').focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.inspect-btn')).toHaveAttribute('aria-pressed', 'true');
-    const lensX = () =>
-      page
+
+    function lensX() {
+      return page
         .locator('.comb')
         .evaluate((element) => parseFloat((element as HTMLElement).style.getPropertyValue('--lens-x')));
+    }
+
     const startX = await lensX();
     await page.keyboard.press('ArrowLeft');
     expect(await lensX()).toBeLessThan(startX);
@@ -160,7 +163,7 @@ test.describe('touch', () => {
     await expect(page.locator('.inspect-btn')).toHaveAttribute('aria-pressed', 'true');
     const finger = { x: 195, y: 600 };
     await page.evaluate(({ x, y }) => {
-      const touch = (type: string, offsetY: number) =>
+      function touch(type: string, offsetY: number) {
         document.elementFromPoint(x, y + offsetY)?.dispatchEvent(
           new PointerEvent(type, {
             pointerType: 'touch',
@@ -170,6 +173,8 @@ test.describe('touch', () => {
             bubbles: true,
           }),
         );
+      }
+
       touch('pointerdown', 0);
       touch('pointermove', 20);
     }, finger);
@@ -289,30 +294,33 @@ async function textProblems(page: Page) {
     const MIN_FONT_SIZE = 12;
     const MIN_CONTRAST = 4.5;
 
-    const channels = (colour: string) => (colour.match(/[\d.]+/g) ?? []).map(Number);
+    function channels(colour: string) {
+      return (colour.match(/[\d.]+/g) ?? []).map(Number);
+    }
 
-    const linear = (channel: number) => {
+    function linear(channel: number) {
       const share = channel / 255;
 
       return share <= 0.03928 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-    };
+    }
 
-    const luminance = (colour: number[]) =>
-      0.2126 * linear(colour[0]) + 0.7152 * linear(colour[1]) + 0.0722 * linear(colour[2]);
+    function luminance([red = 0, green = 0, blue = 0]: number[]) {
+      return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+    }
 
-    const backgroundOf = (start: Element): number[] => {
+    function backgroundOf(start: Element): number[] {
       for (let element: Element | null = start; element; element = element.parentElement) {
         const colour = channels(getComputedStyle(element).backgroundColor);
 
-        if (colour.length === 3 || colour[3] > 0.5) {
+        if (colour.length === 3 || (colour[3] ?? 0) > 0.5) {
           return colour;
         }
       }
 
       return [0, 0, 0];
-    };
+    }
 
-    const scaleOf = (element: Element) => {
+    function scaleOf(element: Element) {
       if (element instanceof SVGGraphicsElement) {
         return element.getScreenCTM()?.a ?? 1;
       }
@@ -320,7 +328,7 @@ async function textProblems(page: Page) {
       const block = element.closest<HTMLElement>('.mod, body') ?? document.body;
 
       return block.getBoundingClientRect().width / block.offsetWidth;
-    };
+    }
 
     const problems: string[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -444,13 +452,17 @@ test('Repeated failed sign-ins escalate the forgot hint and then switch to recov
   const form = page.locator('dialog .login-form');
   const forgot = form.getByRole('button', { name: 'Forgot username or password?' });
   const about = page.locator('#login-about');
-  const fontSize = () => forgot.evaluate((button) => parseFloat(getComputedStyle(button).fontSize));
-  const failSignIn = async () => {
+
+  function fontSize() {
+    return forgot.evaluate((button) => parseFloat(getComputedStyle(button).fontSize));
+  }
+
+  async function failSignIn() {
     await form.getByLabel('Username').fill('nobody');
     await form.locator('input[name=password]').fill('wrong');
     await form.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.locator('dialog .mod-login .status')).not.toHaveText('SENDING…');
-  };
+  }
 
   const normalSize = await fontSize();
 
@@ -482,6 +494,10 @@ test('14. The lens shows one whole hex plus the edges of its neighbours', async 
     const hexes = [...document.querySelectorAll<HTMLElement>('.comb .hex:not([hidden])')];
     const first = hexes[0];
     const second = hexes[1];
+
+    if (!first || !second) {
+      throw new Error('The honeycomb has too few hexes');
+    }
 
     return {
       lensRadius: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lens-r')),
@@ -547,7 +563,7 @@ test.describe('.NET API', () => {
     expect(calls).toHaveLength(2);
     expect(calls[0]).toBe('GET /api/sort/random ');
     expect(calls[1]).toMatch(/^POST \/api\/sort /);
-    const posted = JSON.parse(calls[1].replace('POST /api/sort ', ''));
+    const posted = JSON.parse((calls[1] ?? '').replace('POST /api/sort ', ''));
     expect(posted).toMatchObject({
       algorithm: expect.stringMatching(/^(bubble|selection|insertion|quick|merge|heap|shell|cycle|bogo|bozo|purge)$/),
     });
@@ -590,12 +606,15 @@ test.describe('.NET API', () => {
     await page.getByRole('button', { name: 'Run another' }).click();
     await page.getByRole('button', { name: 'Run to end' }).click();
     await expect(page.locator('.mod-sort .status')).toHaveText(FINISHED);
-    const snapshot = () =>
-      Promise.all(
+
+    function snapshot() {
+      return Promise.all(
         ['.status', '.detail', '[data-k=c]', '[data-k=w]', '[data-k=n]'].map((selector) =>
           page.locator(`.mod-sort ${selector}`).textContent(),
         ),
       );
+    }
+
     const before = await snapshot();
     await page.waitForTimeout(1500);
     expect(await snapshot()).toEqual(before);
@@ -900,12 +919,12 @@ async function layoutProblems(page: Page) {
     const box = module.getBoundingClientRect();
     const problems: string[] = [];
 
-    const inside = (x: number, y: number) => {
+    function inside(x: number, y: number) {
       const across = (x - outline.left) / outline.width;
       const edge = shoulder * Math.abs(1 - 2 * across);
 
       return across >= 0 && across <= 1 && y >= outline.top + edge && y <= outline.bottom - edge;
-    };
+    }
 
     if (![box.left, box.right].every((x) => inside(x, box.top) && inside(x, box.bottom))) {
       problems.push('sticks out of the hexagon');

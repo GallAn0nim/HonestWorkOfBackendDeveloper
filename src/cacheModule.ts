@@ -231,7 +231,7 @@ export function createCacheModule() {
     clear();
 
     try {
-      await api<void>(`/api/cache/${previous}/reset`, AbortSignal.timeout(API_TIMEOUT_MS), {});
+      await api<Metrics>(`/api/cache/${previous}/reset`, AbortSignal.timeout(API_TIMEOUT_MS), {});
     } catch (error) {
       fail(error);
     }
