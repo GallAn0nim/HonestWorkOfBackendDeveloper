@@ -9,6 +9,8 @@ public static class AppSettings
         .AddJsonFile("appsettings.json")
         .Build();
 
+    public static IEnumerable<KeyValuePair<string, string?>> All => Configuration.AsEnumerable();
+
     public static TOptions Read<TOptions>(string section)
     {
         return Configuration.GetRequiredSection(section).Get<TOptions>()

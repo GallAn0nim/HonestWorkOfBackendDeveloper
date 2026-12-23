@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+
 namespace HonestWork.Api.Shared;
 
 public static class OptionsRegistration
@@ -9,6 +11,7 @@ public static class OptionsRegistration
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        return services;
+        return services.AddSingleton<IValidateOptions<TOptions>>(provider =>
+            new MissingSettingsValidator<TOptions>(provider.GetRequiredService<IConfiguration>(), section));
     }
 }

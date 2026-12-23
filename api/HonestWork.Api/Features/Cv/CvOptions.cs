@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace HonestWork.Api.Features.Cv;
 
-public class CvOptions
+public class CvOptions : IValidatableObject
 {
     public const string Section = "Cv";
 
@@ -15,4 +15,23 @@ public class CvOptions
 
     [MinLength(1)]
     public Dictionary<string, CvLabels> Labels { get; init; } = [];
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (!Labels.ContainsKey(DefaultLanguage))
+        {
+            yield return new ValidationResult($"{nameof(Labels)} must contain the {nameof(DefaultLanguage)} '{DefaultLanguage}'.");
+        }
+
+        foreach (var labels in Labels.Values)
+        {
+            var errors = new List<ValidationResult>();
+            Validator.TryValidateObject(labels, new ValidationContext(labels), errors, validateAllProperties: true);
+
+            foreach (var error in errors)
+            {
+                yield return error;
+            }
+        }
+    }
 }

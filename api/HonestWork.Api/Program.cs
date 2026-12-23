@@ -10,6 +10,7 @@ using HonestWork.Api.Features.Race;
 using HonestWork.Api.Features.Sorting;
 using HonestWork.Api.Shared;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<KestrelServerOptions>(builder.Configuration.GetSection("Kestrel"));
@@ -39,6 +40,7 @@ if (!builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
+await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
 app.StartObservability();
 app.UseForwardedHeaders();
 
@@ -58,6 +60,6 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.Run();
+await app.RunAsync();
 
 public partial class Program;

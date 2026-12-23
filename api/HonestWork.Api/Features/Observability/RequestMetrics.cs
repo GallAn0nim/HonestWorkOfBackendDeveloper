@@ -6,11 +6,12 @@ namespace HonestWork.Api.Features.Observability;
 
 public sealed class RequestMetrics : IDisposable
 {
+    public static readonly IReadOnlyList<int> Ranges = [60, 300, 900];
+
     private const string HostingMeter = "Microsoft.AspNetCore.Hosting";
     private const string DurationInstrument = "http.server.request.duration";
     private const string ApiRoutes = "api/";
     private const string OwnRoutes = "api/observability";
-    private static readonly int[] Ranges = [60, 300, 900];
 
     private readonly ObservabilityOptions settings;
     private readonly IMeterFactory meterFactory;

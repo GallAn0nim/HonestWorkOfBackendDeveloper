@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace HonestWork.Api.Features.Sorting;
 
-public class SortingOptions
+public class SortingOptions : IValidatableObject
 {
     public const string Section = "Sorting";
 
@@ -18,4 +18,17 @@ public class SortingOptions
 
     [Range(1, int.MaxValue)]
     public int MaxSteps { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (SmallestValue > LargestValue)
+        {
+            yield return new ValidationResult($"{nameof(SmallestValue)} must not be greater than {nameof(LargestValue)}.");
+        }
+
+        if (DefaultCount > MaxItems)
+        {
+            yield return new ValidationResult($"{nameof(DefaultCount)} must not be greater than {nameof(MaxItems)}.");
+        }
+    }
 }

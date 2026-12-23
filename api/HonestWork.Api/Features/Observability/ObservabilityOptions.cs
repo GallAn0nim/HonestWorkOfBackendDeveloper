@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace HonestWork.Api.Features.Observability;
 
-public class ObservabilityOptions
+public class ObservabilityOptions : IValidatableObject
 {
     public const string Section = "Observability";
 
@@ -32,4 +32,17 @@ public class ObservabilityOptions
 
     [Range(1, int.MaxValue)]
     public int TraceRunCapacity { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (LogPageSize > LogMaxPageSize)
+        {
+            yield return new ValidationResult($"{nameof(LogPageSize)} must not be greater than {nameof(LogMaxPageSize)}.");
+        }
+
+        if (!RequestMetrics.Ranges.Contains(MetricsRangeSeconds))
+        {
+            yield return new ValidationResult($"{nameof(MetricsRangeSeconds)} must be one of: {string.Join(", ", RequestMetrics.Ranges)}.");
+        }
+    }
 }
