@@ -589,6 +589,17 @@ test.describe('.NET API', () => {
     expect(keys.page).toEqual(keys.api);
   });
 
+  test('the page lists exactly the maze solvers the API supports', async ({ page }) => {
+    await page.goto('/');
+    const keys = await page.evaluate(async () => {
+      const { SOLVERS } = await import('/src/features/maze/maze.ts');
+      const { algorithms } = await (await fetch('/api/maze/algorithms')).json();
+
+      return { page: SOLVERS.map((solver: { key: string }) => solver.key), api: algorithms };
+    });
+    expect(keys.page).toEqual(keys.api);
+  });
+
   test('Run another while the API is slow: the old answer is thrown away', async ({ page }) => {
     let first = true;
     await page.route('**/api/sort', async (route) => {
@@ -1001,7 +1012,9 @@ test('Enter and Space open the help of every hex', async ({ page }) => {
 
 test('A rate limit is named as a rate limit in every hex behind the login', async ({ page }) => {
   await page.goto('/');
-  await page.route(/\/api\/(sort|maze|race|cache|quotes|observability)/, (route) => route.fulfill({ status: 429 }));
+  await page.route(/\/api\/(?!(race|cache)\/settings)(sort|maze|race|cache|quotes|observability)/, (route) =>
+    route.fulfill({ status: 429 }),
+  );
   await inspect(page);
 
   for (const name of MODULE_NAMES.filter((candidate) => candidate !== 'Login')) {
@@ -1015,6 +1028,101 @@ test('A rate limit is named as a rate limit in every hex behind the login', asyn
     await expect(page.locator('dialog .status')).toBeVisible();
     await closeHex(page);
   }
+});
+
+test.describe('Settings from the API', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  test('the race hex shows and races the number of customers the API names', async ({ page }) => {
+    const purchases = Array.from({ length: 12 }, (_, index) => index === 0);
+    await page.route('**/api/race/settings', (route) => route.fulfill({ json: { customers: 12, comics: 1 } }));
+    await page.route(/\/api\/race\/(unsafe|atomic)/, (route) =>
+      route.fulfill({ json: { success: 1, rejected: 11, orders: 1, stockLeft: 0, durationMs: 5, purchases } }),
+    );
+    await page.goto('/');
+    await inspect(page);
+    await openByKeyboard(page, 'Limited Edition Comics');
+    const dialog = page.locator('dialog');
+    await expect(dialog.locator('.race-subtitle')).toHaveText(
+      '12 concurrent customers. 1 copy left. Different strategies.',
+    );
+    await expect(dialog.locator('.race-flow')).toContainText('12 CLIENTS');
+    await expect(dialog.locator('.client')).toHaveCount(12);
+    await dialog.getByRole('button', { name: 'ATOMIC' }).click();
+    await dialog.getByRole('button', { name: 'Race ×12' }).click();
+    await expect(dialog.locator('.status')).toHaveText('CONSISTENT');
+    await expect(dialog.locator('.client.lost')).toHaveCount(11);
+  });
+
+  test('a failed settings request shows an error and the next visit recovers', async ({ page }) => {
+    let failing = true;
+    await page.route(/\/api\/(race|cache)\/settings/, (route) =>
+      failing ? route.fulfill({ status: 500 }) : route.continue(),
+    );
+    await page.goto('/');
+    await inspect(page);
+
+    for (const name of ['Limited Edition Comics', 'Adaptive Cache']) {
+      failing = true;
+      await openByKeyboard(page, name);
+      await expect(page.locator('dialog .mod')).toHaveAttribute('data-result', 'failed');
+      await closeHex(page);
+      failing = false;
+      await openByKeyboard(page, name);
+      await expect(page.locator('dialog .status')).toHaveText(/READY|POSTGRESQL DIRECT/);
+      await expect(page.locator('dialog [data-setting]').first()).toHaveText(/^\d+$/);
+      await closeHex(page);
+    }
+  });
+
+  test('the cache hex names the limits of the API', async ({ page }) => {
+    await page.route('**/api/cache/settings', (route) =>
+      route.fulfill({
+        json: { activateAtRps: 6, entrySeconds: 90, maxConcurrentQueries: 3, sessionIdleSeconds: 60 },
+      }),
+    );
+    await page.goto('/');
+    await inspect(page);
+    await openByKeyboard(page, 'Adaptive Cache');
+    await expect(page.locator('dialog .threshold')).toHaveText('SWITCH @ 6 RPS');
+    await expect(page.locator('#cache-about')).toContainText('Send 6 or more per second');
+    await expect(page.locator('#cache-info')).toContainText('From 6 per second');
+    await expect(page.locator('#cache-info')).toContainText('for 90 seconds');
+    await expect(page.locator('#cache-info')).toContainText(
+      'At most 3 queries hit the database at once, and an idle session is dropped after 1 minute.',
+    );
+  });
+
+  test('the maze is drawn in the size the API serves', async ({ page }) => {
+    const served = { width: 2, height: 2, cells: [5, 3, 5, 6], entrance: 0, exit: 2, seed: 1 };
+    const route = [0, 1, 3, 2];
+    await page.route('**/api/maze/generation**', (request) =>
+      request.fulfill({
+        json: {
+          maze: served,
+          steps: [
+            { type: 'carve', cell: 0, side: 2 },
+            { type: 'carve', cell: 1, side: 4 },
+            { type: 'carve', cell: 3, side: 8 },
+            { type: 'door', cell: 0, side: 8 },
+            { type: 'door', cell: 2, side: 8 },
+          ],
+        },
+      }),
+    );
+    await page.route('**/api/maze', (request) =>
+      request.fulfill({
+        json: { steps: ['visit', 'path'].flatMap((type) => route.map((index) => ({ type, index }))) },
+      }),
+    );
+    await page.goto('/');
+    await inspect(page);
+    await mazeHex(page).click();
+    await page.getByRole('button', { name: 'Finish run' }).click();
+    await expect(page.locator('.mod-maze .mod-status .status')).toHaveText('✓ PATH FOUND');
+    await expect(page.locator('.solve-maze span')).toHaveCount(4);
+    await expect(page.locator('.solve-maze svg')).toHaveAttribute('viewBox', '0 0 2 2');
+  });
 });
 
 test('An unreachable API does not count as a failed sign-in', async ({ page }) => {

@@ -7,7 +7,6 @@ import {
   fromApi,
   replay,
   replayGeneration,
-  SIZE,
   SOLVERS,
   startGeneration,
   validate,
@@ -16,6 +15,7 @@ import {
   type Maze,
   type MazeStep,
 } from './maze';
+import { createMazeGrid } from './mazeGrid';
 import './maze.css';
 
 const SEED_LIMIT = 2 ** 31;
@@ -25,6 +25,7 @@ type GeneratedMaze = { maze: unknown; steps: unknown };
 type BuiltMaze = { maze: Maze; carved: number; loops: number };
 
 export function createMaze() {
+  let grid: ReturnType<typeof createMazeGrid> | null = null;
   let built: BuiltMaze | null = null;
 
   const solve = createModule<GenerationStep | MazeStep>({
@@ -37,7 +38,7 @@ export function createMaze() {
     tech: 'The .NET API generates the maze from a seed and runs the solver, recording every step. The page only replays those steps, then checks that every cell is reachable, the replayed walls match the served maze and the path really connects entrance and exit. Randomized Prim grows the maze from one cell by knocking down a random wall on its edge, then opens a few extra walls so there is more than one route. In the Race tab the API runs five solvers on one maze and names the one that reaches the exit in the fewest steps; the page replays them side by side and checks that verdict against the routes.',
     success: '✓ PATH FOUND',
     failure: '✕ FAILED',
-    view: `<div class="maze solve-maze" style="--size:${SIZE}">${'<span></span>'.repeat(SIZE * SIZE)}<svg viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true"><path /></svg></div>`,
+    view: '<div class="maze solve-maze"><svg aria-hidden="true"><path /></svg></div>',
     counters: [
       { key: 'c', label: 'CARVED' },
       { key: 'l', label: 'LOOPS' },
@@ -55,8 +56,7 @@ export function createMaze() {
       const reused = restart ? null : built;
       const seed = reused?.maze.seed ?? Math.floor(Math.random() * SEED_LIMIT);
       const solver = itemAt(SOLVERS, Math.floor(Math.random() * SOLVERS.length));
-      const cells = [...element.querySelectorAll<HTMLElement>('.solve-maze span')];
-      const walls = findIn(element, '.solve-maze path');
+      const solveGrid = (grid ??= createMazeGrid(findIn(element, '.solve-maze')));
       const doors = reused ? [reused.maze.entrance, reused.maze.exit] : [];
       const seen = new Set<number>();
       const onPath = new Set<number>();
@@ -67,7 +67,7 @@ export function createMaze() {
       let loops = reused?.loops ?? 0;
       let visits = 0;
       let current = -1;
-      walls.setAttribute('d', '');
+      solveGrid.drawWalls('');
 
       function look(cell: number) {
         if (cell === doors[0]) {
@@ -140,10 +140,7 @@ export function createMaze() {
           const body = await api<GeneratedMaze>(`/api/maze/generation?seed=${seed}`, signal);
           const served = fromApi(body.maze);
 
-          if (served.width !== SIZE || served.height !== SIZE) {
-            throw new Error('Maze from API has the wrong size');
-          }
-
+          solveGrid.fit(served);
           maze = served;
           generation = startGeneration(served);
           const { steps } = await api<SolvedMaze>('/api/maze', signal, { algorithm: solver.key, seed: served.seed });
@@ -183,8 +180,8 @@ export function createMaze() {
             return;
           }
 
-          walls.setAttribute('d', wallPath(generation ? { ...maze, cells: generation.walls } : maze));
-          cells.forEach((cell, index) => {
+          solveGrid.drawWalls(wallPath(generation ? { ...maze, cells: generation.walls } : maze));
+          solveGrid.eachCell((cell, index) => {
             const className = look(index);
 
             if (cell.className !== className) {

@@ -2,18 +2,8 @@ import { api } from '@/shared/api';
 import { failureText } from '@/shared/failureText';
 import { createSpeed, speedControl } from '@/shared/speed';
 import { findIn, itemAt } from '@/shared/lookups';
-import {
-  checkRace,
-  fromApi,
-  replay,
-  SIZE,
-  SOLVERS,
-  toRacer,
-  wallPath,
-  type Maze,
-  type Racer,
-  type Solver,
-} from './maze';
+import { checkRace, fromApi, replay, SOLVERS, toRacer, wallPath, type Maze, type Racer, type Solver } from './maze';
+import { createMazeGrid } from './mazeGrid';
 
 const RACER_COUNT = 5;
 const TICK_MS = 25;
@@ -24,7 +14,7 @@ type ServedRace = { maze: unknown; racers: { algorithm: string; steps: unknown }
 type Entrant = Racer & { solver: Solver; color: string };
 
 const markup = `
-  <div class="maze race-maze" style="--size:${SIZE}">${'<span></span>'.repeat(SIZE * SIZE)}<svg viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true"><path /></svg></div>
+  <div class="maze race-maze"><svg aria-hidden="true"><path /></svg></div>
   <p class="race-ask">Who wins? Pick one.</p>
   <div class="race-picks" role="group" aria-label="Pick the winner"></div>
   <div class="mod-status"><span class="race-status" role="status"></span></div>
@@ -50,8 +40,7 @@ export function createMazeRace() {
   element.className = 'maze-race open-only';
   element.innerHTML = markup;
 
-  const cells = [...element.querySelectorAll<HTMLElement>('.race-maze span')];
-  const walls = findIn(element, '.race-maze path');
+  const grid = createMazeGrid(findIn(element, '.race-maze'));
   const picks = findIn<HTMLElement>(element, '.race-picks');
   const status = findIn<HTMLElement>(element, '.race-status');
   const finishButton = findIn<HTMLButtonElement>(element, '[data-race=finish]');
@@ -86,7 +75,7 @@ export function createMazeRace() {
     guess = null;
     tick = 0;
     finished = false;
-    walls.setAttribute('d', '');
+    grid.drawWalls('');
     picks.replaceChildren();
     setStatus('LOADING…');
     draw();
@@ -103,12 +92,7 @@ export function createMazeRace() {
 
       const served = fromApi(body.maze);
 
-      if (
-        served.width !== SIZE ||
-        served.height !== SIZE ||
-        !Array.isArray(body.racers) ||
-        !Array.isArray(body.winners)
-      ) {
+      if (!Array.isArray(body.racers) || !Array.isArray(body.winners)) {
         throw new Error(`Bad race from API: ${JSON.stringify(body)}`);
       }
 
@@ -140,7 +124,8 @@ export function createMazeRace() {
       return;
     }
 
-    walls.setAttribute('d', wallPath(maze));
+    grid.fit(maze);
+    grid.drawWalls(wallPath(maze));
     picks.replaceChildren(...entrants.map(pickButton));
     setStatus('');
     draw();
@@ -247,7 +232,7 @@ export function createMazeRace() {
       winners.forEach((winner) => winner.path.forEach((cell) => route.set(cell, winner.color)));
     }
 
-    cells.forEach((cell, index) => {
+    grid.eachCell((cell, index) => {
       let className = '';
 
       if (index === maze?.entrance) {

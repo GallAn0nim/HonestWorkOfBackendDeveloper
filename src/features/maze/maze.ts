@@ -5,7 +5,6 @@ export type MazeStep = { type: 'visit'; index: number } | { type: 'path'; index:
 export type GenerationStep = { type: 'carve' | 'open' | 'door'; cell: number; side: number };
 export type Solver = { key: string; name: string; big: string; info: string };
 
-export const SIZE = 30;
 const NORTH = 1;
 const EAST = 2;
 const SOUTH = 4;
