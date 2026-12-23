@@ -1,4 +1,5 @@
 import { findIn, itemAt } from '@/shared/lookups';
+import { addDot, moveDot, PULSE } from '@/shared/movingDot';
 import { customerDots, customerLanes, seatCustomers } from './raceCustomers';
 import { CHANNEL_SLOTS } from './raceMarkup';
 import { wait } from './wait';
@@ -14,14 +15,11 @@ export type RaceState = 'idle' | 'racing' | 'queued' | 'consistent' | 'oversold'
 const MODES: Mode[] = ['unsafe', 'atomic', 'queue'];
 const HOP_MS = 350;
 const FLASH_MS = 300;
-const PULSE_COLOR = '#eaffdc';
-const GLOW = 'drop-shadow(0 0 6px rgba(178, 241, 140, 0.9))';
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function createRaceDiagram(diagram: SVGSVGElement) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const channelSlots = [...diagram.querySelectorAll<SVGRectElement>('.slot')];
-  const particles = findIn<SVGGElement>(diagram, '.particles');
+  const dots = findIn<SVGGElement>(diagram, '.particles');
   let clients: SVGCircleElement[] = [];
   let settings: RaceSettings = { customers: 0, comics: 0 };
 
@@ -70,46 +68,20 @@ export function createRaceDiagram(diagram: SVGSVGElement) {
   }
 
   function clear() {
-    particles.replaceChildren();
+    dots.replaceChildren();
     clients.forEach((client) => client.setAttribute('class', 'client'));
     showChannel(0);
     showComics(settings.comics);
   }
 
-  function travel(line: SVGPathElement, isCurrent: () => boolean) {
+  async function travel(line: SVGPathElement, isCurrent: () => boolean) {
     if (reducedMotion.matches || !isCurrent()) {
-      return Promise.resolve();
+      return;
     }
 
-    const length = line.getTotalLength();
-    const start = line.getPointAtLength(0);
-    const particle = document.createElementNS(SVG_NS, 'circle');
-    particle.setAttribute('r', '2.5');
-    particle.setAttribute('cx', String(start.x));
-    particle.setAttribute('cy', String(start.y));
-    particle.classList.add('particle');
-    particles.append(particle);
-
-    return new Promise<void>((resolve) => {
-      const startedAt = performance.now();
-
-      function frame(now: number) {
-        const progress = Math.min(1, (now - startedAt) / HOP_MS);
-        const point = line.getPointAtLength(progress * length);
-        particle.setAttribute('cx', String(point.x));
-        particle.setAttribute('cy', String(point.y));
-
-        if (progress < 1 && isCurrent()) {
-          requestAnimationFrame(frame);
-          return;
-        }
-
-        particle.remove();
-        resolve();
-      }
-
-      requestAnimationFrame(frame);
-    });
+    const dot = addDot(dots, line);
+    await moveDot(dot, line, HOP_MS, isCurrent);
+    dot.remove();
   }
 
   async function sendEveryone(mode: Mode, isCurrent: () => boolean) {
@@ -128,7 +100,7 @@ export function createRaceDiagram(diagram: SVGSVGElement) {
     }
 
     if (!reducedMotion.matches) {
-      findIn(diagram, part).animate([{ stroke: PULSE_COLOR, filter: GLOW }, {}], { duration: FLASH_MS });
+      findIn(diagram, part).animate(PULSE, { duration: FLASH_MS });
     }
 
     await wait(FLASH_MS);
