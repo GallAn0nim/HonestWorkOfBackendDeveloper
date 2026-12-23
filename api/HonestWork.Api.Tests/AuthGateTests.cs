@@ -1,11 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using HonestWork.Api.Features.Auth;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace HonestWork.Api.Tests;
 
-public class AuthGateTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class AuthGateTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     readonly HttpClient client = factory.CreateClient();
 

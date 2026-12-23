@@ -110,7 +110,7 @@ public class ProxyAddress(string address) : IStartupFilter
     }
 }
 
-public class ProductionTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class ProductionTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Fact]
     public async Task Production_redirects_plain_http_to_https()
