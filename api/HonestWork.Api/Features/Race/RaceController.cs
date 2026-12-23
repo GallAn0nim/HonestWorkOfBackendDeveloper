@@ -39,7 +39,7 @@ public class RaceController(RaceService races, RaceQueueService queues) : Contro
     {
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         return Ok(result.Value);

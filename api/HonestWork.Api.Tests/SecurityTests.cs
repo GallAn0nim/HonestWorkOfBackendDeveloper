@@ -110,7 +110,7 @@ public class ProxyAddress(string address) : IStartupFilter
     }
 }
 
-public class ProductionTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class ProductionTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Fact]
     public async Task Production_redirects_plain_http_to_https()
@@ -132,6 +132,18 @@ public class ProductionTests(WebApplicationFactory<Program> factory) : IClassFix
 
         var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
         Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Production_migrates_an_empty_database_before_it_answers()
+    {
+        var emptyDatabase = await TestDatabase.NameEmptyDatabase();
+        var production = Production().WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:HonestWork", emptyDatabase));
+        var client = production.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("Test", "test"));
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
     }
 
     WebApplicationFactory<Program> Production()

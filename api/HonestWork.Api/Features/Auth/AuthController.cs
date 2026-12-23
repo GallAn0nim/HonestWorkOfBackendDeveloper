@@ -20,7 +20,7 @@ public class AuthController(AuthService service) : ControllerBase
 
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         Claim[] claims = [new(ClaimTypes.Name, result.Value.Username)];
@@ -54,7 +54,7 @@ public class AuthController(AuthService service) : ControllerBase
 
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         return Ok(result.Value);

@@ -27,7 +27,7 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
         {
             logger.SessionLimitReached(settings.MaxSessions);
 
-            return new ValidationError("session", "Too many demo sessions are open. Try again in a moment.");
+            return new Error(ErrorKind.LimitReached, "Too many demo sessions are open. Try again in a moment.");
         }
 
         var started = time.GetTimestamp();
@@ -53,7 +53,7 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
         {
             logger.QueryTimedOut(sessionId, settings.QueryTimeoutSeconds);
 
-            return new ValidationError("query", "The database is busy. Try again in a moment.");
+            return new Error(ErrorKind.LimitReached, "The database is busy. Try again in a moment.");
         }
     }
 

@@ -17,6 +17,7 @@ builder.Services.Configure<KestrelServerOptions>(builder.Configuration.GetSectio
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
+builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddApiRateLimiting();
 builder.Services.AddTrustedProxies(builder.Configuration);
@@ -42,11 +43,13 @@ if (!builder.Environment.IsDevelopment())
 var app = builder.Build();
 await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
 app.StartObservability();
+app.Services.MigrateDatabase();
 app.UseForwardedHeaders();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.Services.MigrateDatabase();
     app.MapOpenApi();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "HonestWork API"));
 }
