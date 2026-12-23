@@ -239,6 +239,10 @@ export function createRaceModule(onTrace: (runId: string) => void) {
 
   async function loopRaces(id: number) {
     if (!(await prepare())) {
+      if (id === loop) {
+        loop = 0;
+      }
+
       return;
     }
 

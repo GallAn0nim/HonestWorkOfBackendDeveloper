@@ -1066,8 +1066,8 @@ test.describe('Settings from the API', () => {
       failing = true;
       await openByKeyboard(page, name);
       await expect(page.locator('dialog .mod')).toHaveAttribute('data-result', 'failed');
-      await closeHex(page);
       failing = false;
+      await closeHex(page);
       await openByKeyboard(page, name);
       await expect(page.locator('dialog .status')).toHaveText(/READY|POSTGRESQL DIRECT/);
       await expect(page.locator('dialog [data-setting]').first()).toHaveText(/^\d+$/);
@@ -1191,6 +1191,20 @@ test.describe('Light bulb', () => {
     await mazeHex(page).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.open-hex')).toBeVisible();
+  });
+
+  test('with the light on the race hex races again after its settings failed once', async ({ page }) => {
+    let failing = true;
+    await page.route('**/api/race/settings', (route) => (failing ? route.fulfill({ status: 500 }) : route.continue()));
+    await page.goto('/');
+    await page.keyboard.press('Control+Alt+Shift+KeyO');
+    await page.locator('.bulb-btn').click();
+    await expect(page.locator('.mod-race')).toHaveAttribute('data-result', 'failed');
+    failing = false;
+    await openByKeyboard(page, 'Limited Edition Comics');
+    await expect(page.locator('dialog .status')).toHaveText('READY');
+    await closeHex(page);
+    await expect(page.locator('.mod-race .race-flow')).toHaveAttribute('data-state', 'oversold');
   });
 
   test('signing out with the light on leaves no hex marked as failed', async ({ page }) => {
