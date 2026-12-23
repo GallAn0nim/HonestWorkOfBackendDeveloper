@@ -1,6 +1,13 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DOT_RADIUS = 2.5;
 
+type DotMove = {
+  dot: SVGCircleElement;
+  line: SVGPathElement;
+  durationMs: number;
+  isCurrent?: () => boolean;
+};
+
 export const PULSE: Keyframe[] = [{ stroke: '#eaffdc', filter: 'drop-shadow(0 0 6px rgba(178, 241, 140, 0.9))' }, {}];
 
 export function addDot(layer: SVGGElement, line: SVGPathElement) {
@@ -13,7 +20,7 @@ export function addDot(layer: SVGGElement, line: SVGPathElement) {
   return dot;
 }
 
-export function moveDot(dot: SVGCircleElement, line: SVGPathElement, durationMs: number, isCurrent = () => true) {
+export function moveDot({ dot, line, durationMs, isCurrent = () => true }: DotMove) {
   return new Promise<void>((resolve) => {
     const length = line.getTotalLength();
     const startedAt = performance.now();

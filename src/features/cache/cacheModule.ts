@@ -178,7 +178,7 @@ export function createCacheModule() {
 
   async function hop(dot: SVGCircleElement, line: SVGPathElement) {
     if (!reducedMotion.matches) {
-      await moveDot(dot, line, HOP_MS);
+      await moveDot({ dot, line, durationMs: HOP_MS });
     }
   }
 

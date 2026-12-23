@@ -80,7 +80,7 @@ export function createRaceDiagram(diagram: SVGSVGElement) {
     }
 
     const dot = addDot(dots, line);
-    await moveDot(dot, line, HOP_MS, isCurrent);
+    await moveDot({ dot, line, durationMs: HOP_MS, isCurrent });
     dot.remove();
   }
 
