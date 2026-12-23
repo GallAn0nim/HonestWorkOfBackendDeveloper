@@ -9,7 +9,7 @@ internal static partial class CacheLogs
     public static partial void CacheDisabled(this ILogger logger, Guid sessionId, int rps);
 
     [LoggerMessage(EventId = 4003, Level = LogLevel.Debug, Message = "Sales report for session {SessionId} served from {Source} (cache {CacheStatus}, {LatencyMs:F1} ms)")]
-    public static partial void ReportServed(this ILogger logger, Guid sessionId, string source, string cacheStatus, double latencyMs);
+    public static partial void ReportServed(this ILogger logger, Guid sessionId, ReportSource source, CacheStatus cacheStatus, double latencyMs);
 
     [LoggerMessage(EventId = 4004, Level = LogLevel.Warning, Message = "Cache session rejected: {SessionLimit} sessions already open")]
     public static partial void SessionLimitReached(this ILogger logger, int sessionLimit);

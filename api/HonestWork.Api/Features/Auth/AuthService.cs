@@ -1,14 +1,14 @@
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using HonestWork.Api.Data;
 using HonestWork.Api.Shared;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace HonestWork.Api.Features.Auth;
 
-public class AuthService(HonestWorkDbContext database, PasswordHasher<User> hasher, ILogger<AuthService> logger)
+public class AuthService(HonestWorkDbContext database, PasswordHasher<User> hasher, IOptions<AuthOptions> options, ILogger<AuthService> logger)
 {
-    private const int SuggestionCount = 3;
-
     private const string NoDemoPasswordMessage = "Found you. We only store a hash of your password, so even we cannot read it.";
 
     private static readonly string[] FoundMessages =
@@ -51,6 +51,19 @@ public class AuthService(HonestWorkDbContext database, PasswordHasher<User> hash
         return new ValidationError("password", owner is null ? "Wrong username or password." : $"Hey, this password is taken by '{owner}'.");
     }
 
+    public LoginResponse Me(ClaimsPrincipal visitor)
+    {
+        var username = visitor.FindFirstValue(ClaimTypes.Name)
+            ?? throw new InvalidOperationException("The session has no username.");
+
+        return new LoginResponse(username);
+    }
+
+    public void RecordSignOut()
+    {
+        logger.SignedOut();
+    }
+
     public async Task<Result<RecoverResponse>> Recover(RecoverRequest request, CancellationToken cancellationToken)
     {
         var username = request.Username.Trim();
@@ -73,7 +86,11 @@ public class AuthService(HonestWorkDbContext database, PasswordHasher<User> hash
             return new RecoverResponse(message, null);
         }
 
-        var closest = users.Select(candidate => candidate.Username).OrderBy(candidate => EditDistance.Between(candidate, username)).Take(SuggestionCount).ToArray();
+        var closest = users
+            .Select(candidate => candidate.Username)
+            .OrderBy(candidate => EditDistance.Between(candidate, username))
+            .Take(options.Value.SuggestionCount)
+            .ToArray();
         logger.RecoveryUnmatched(closest.Length);
 
         return new RecoverResponse(NotFoundMessages[Random.Shared.Next(NotFoundMessages.Length)], closest);

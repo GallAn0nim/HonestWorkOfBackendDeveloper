@@ -1,11 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using HonestWork.Api.Features.Auth;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace HonestWork.Api.Tests;
 
-public class AuthGateTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class AuthGateTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     readonly HttpClient client = factory.CreateClient();
 
@@ -14,7 +13,9 @@ public class AuthGateTests(WebApplicationFactory<Program> factory) : IClassFixtu
     [InlineData("GET", "/api/sort/random")]
     [InlineData("GET", "/api/maze/algorithms")]
     [InlineData("POST", "/api/maze/race")]
+    [InlineData("GET", "/api/race/settings")]
     [InlineData("POST", "/api/race/atomic")]
+    [InlineData("GET", "/api/cache/settings")]
     [InlineData("POST", "/api/cache/7f6b2c1e-3a4d-4f5e-9b8a-1c2d3e4f5a6b/requests")]
     [InlineData("GET", "/api/quotes/random")]
     [InlineData("GET", "/api/auth/me")]

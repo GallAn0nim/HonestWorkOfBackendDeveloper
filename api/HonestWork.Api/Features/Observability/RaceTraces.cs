@@ -118,14 +118,14 @@ public sealed class RaceTraces : IDisposable
         return new TraceRun(runId, recorded.Min(span => span.Start), queued, finished);
     }
 
-    private static string SourceOf(Activity activity)
+    private static SpanSource SourceOf(Activity activity)
     {
         return activity.OperationName switch
         {
-            RaceTracing.Enqueue => "QUEUE",
-            RaceTracing.Work => "WORKER",
-            RaceTracing.ReadStock or RaceTracing.Buy => "DB",
-            _ => "API",
+            RaceTracing.Enqueue => SpanSource.Queue,
+            RaceTracing.Work => SpanSource.Worker,
+            RaceTracing.ReadStock or RaceTracing.Buy => SpanSource.Database,
+            _ => SpanSource.Api,
         };
     }
 }

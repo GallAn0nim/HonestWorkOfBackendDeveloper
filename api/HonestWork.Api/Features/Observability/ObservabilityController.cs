@@ -19,13 +19,13 @@ public class ObservabilityController(LogStream logs, RequestMetrics metrics, Rac
 
     [HttpGet("logs/history")]
     [ResponseCache(NoStore = true)]
-    public ActionResult<IReadOnlyList<LogEntry>> History(long? before, int size = 50)
+    public ActionResult<IReadOnlyList<LogEntry>> History(long? before, int? size)
     {
         var result = logs.Page(before, size);
 
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         return Ok(result.Value);
@@ -33,13 +33,13 @@ public class ObservabilityController(LogStream logs, RequestMetrics metrics, Rac
 
     [HttpGet("metrics")]
     [ResponseCache(NoStore = true)]
-    public ActionResult<MetricsSnapshot> Metrics(int seconds = 60)
+    public ActionResult<MetricsSnapshot> Metrics(int? seconds)
     {
         var result = metrics.Snapshot(seconds);
 
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         return Ok(result.Value);

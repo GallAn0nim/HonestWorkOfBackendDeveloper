@@ -10,7 +10,7 @@ namespace HonestWork.Api.Features.Auth;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AuthService service, ILogger<AuthController> logger) : ControllerBase
+public class AuthController(AuthService service) : ControllerBase
 {
     [HttpPost("login")]
     [EnableRateLimiting(RateLimits.Auth)]
@@ -20,7 +20,7 @@ public class AuthController(AuthService service, ILogger<AuthController> logger)
 
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         Claim[] claims = [new(ClaimTypes.Name, result.Value.Username)];
@@ -34,14 +34,14 @@ public class AuthController(AuthService service, ILogger<AuthController> logger)
     [HttpGet("me")]
     public ActionResult<LoginResponse> Me()
     {
-        return new LoginResponse(User.FindFirstValue(ClaimTypes.Name)!);
+        return Ok(service.Me(User));
     }
 
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync();
-        logger.SignedOut();
+        service.RecordSignOut();
 
         return NoContent();
     }
@@ -54,7 +54,7 @@ public class AuthController(AuthService service, ILogger<AuthController> logger)
 
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         return Ok(result.Value);

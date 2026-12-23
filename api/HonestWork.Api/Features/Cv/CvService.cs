@@ -20,6 +20,7 @@ public class CvService(HonestWorkDbContext database, IOptions<CvOptions> options
         }
 
         var profile = await database.CvProfiles
+            .AsNoTracking()
             .AsSplitQuery()
             .Include(candidate => candidate.Skills.OrderBy(skill => skill.SortOrder))
             .Include(candidate => candidate.Experiences.OrderBy(experience => experience.SortOrder))
@@ -31,7 +32,7 @@ public class CvService(HonestWorkDbContext database, IOptions<CvOptions> options
         {
             logger.ProfileMissing(code);
 
-            return new ValidationError("language", $"There is no CV in '{code}' yet.");
+            return new Error(ErrorKind.NotFound, $"There is no CV in '{code}' yet.");
         }
 
         var pdf = new CvDocument(profile, labels, cv.Page).GeneratePdf();

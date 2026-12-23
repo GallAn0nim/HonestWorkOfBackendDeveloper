@@ -1,0 +1,137 @@
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --text: #f2f2f2;
+  --accent: #b2f18c;
+  --fail: #ff9c9c;
+  --muted: #8a8a8a;
+  --line: #3a3a3a;
+  --label: #a9b5ac;
+  --warn: #ecd59d;
+  --shape: #8a9a8e;
+  --accent-dim: #4f7a4c;
+  --divider: #2c3a30;
+  --outline: #5a625c;
+  --text-strong: #fff;
+  --text-soft: #c4d0c7;
+  --blue: #6fc3ff;
+  --pink: #ff8fe0;
+  --idle: #3d433f;
+  --control-text: #d0d0d0;
+  --guide: #4a5a4d;
+  --hex-surface: #0b0e0c;
+  --control-surface: #0a0a0a;
+  --line-hover: #6a6a6a;
+  --chart-grid: #1d2620;
+  --text-log: #d8e0da;
+  --heading: #9fb3a4;
+  --success: #8fbf8a;
+  --footnote: #757575;
+  --hex-edge: #2c332e;
+  --row-line: #161d18;
+  --row-hover: #111a13;
+  --darkness: rgba(0, 0, 0, 0.98);
+  --glow: rgba(178, 241, 140, 0.9);
+  --glow-soft: rgba(178, 241, 140, 0.8);
+  --accent-fill: rgba(178, 241, 140, 0.12);
+  --accent-wash: rgba(178, 241, 140, 0.08);
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: #000;
+  color: var(--text);
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html {
+  overflow: auto;
+}
+
+h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -0.5px;
+}
+
+a {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--text-strong);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  h1 {
+    font-size: 26px;
+  }
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow: clip;
+}
+
+button {
+  font: inherit;
+  font-size: 12px;
+  color: var(--control-text);
+  background: var(--control-surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+
+button:hover {
+  color: var(--text-strong);
+  border-color: var(--line-hover);
+}
+
+button.round {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 14px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}

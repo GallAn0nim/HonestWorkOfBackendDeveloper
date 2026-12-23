@@ -9,7 +9,7 @@ namespace HonestWork.Api.Features.Quotes;
 public class QuotesController(QuoteService service) : ControllerBase
 {
     [HttpGet("random")]
-    public async Task<ActionResult<Quote>> Random(int? except, CancellationToken cancellationToken)
+    public async Task<ActionResult<QuoteResponse>> Random(int? except, CancellationToken cancellationToken)
     {
         var quote = await service.Random(except, cancellationToken);
 
@@ -18,6 +18,6 @@ public class QuotesController(QuoteService service) : ControllerBase
             return NotFound();
         }
 
-        return quote;
+        return Ok(quote);
     }
 }

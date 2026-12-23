@@ -17,7 +17,7 @@ public class CvController(CvService service) : ControllerBase
 
         if (result.IsFailure)
         {
-            return this.Invalid(result.Error);
+            return this.ToProblem(result.Error);
         }
 
         Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("inline") { FileName = result.Value.FileName }.ToString();

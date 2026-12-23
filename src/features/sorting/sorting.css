@@ -1,0 +1,30 @@
+.bars span.cur {
+  background: var(--blue);
+}
+
+.bars span.cmp {
+  background: var(--warn);
+}
+
+.bars span.removed {
+  height: 6%;
+  background: #ff8a8a;
+}
+
+[data-result='valid'] .bars span {
+  background: var(--success);
+}
+
+.marks {
+  display: flex;
+  gap: 4px;
+  margin-top: -10px;
+  font-size: 12px;
+  color: var(--fail);
+}
+
+.marks span {
+  flex: 1;
+  text-align: center;
+  min-height: 1em;
+}

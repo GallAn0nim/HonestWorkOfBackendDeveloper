@@ -4,14 +4,14 @@ namespace HonestWork.Api.Shared;
 
 public class Result<T>
 {
-    private Result(T? value, ValidationError? error)
+    private Result(T? value, Error? error)
     {
         Value = value;
         Error = error;
     }
 
     public T? Value { get; }
-    public ValidationError? Error { get; }
+    public Error? Error { get; }
 
     [MemberNotNullWhen(true, nameof(Error))]
     [MemberNotNullWhen(false, nameof(Value))]
@@ -22,7 +22,7 @@ public class Result<T>
         return new(value, null);
     }
 
-    public static implicit operator Result<T>(ValidationError error)
+    public static implicit operator Result<T>(Error error)
     {
         return new(default, error);
     }

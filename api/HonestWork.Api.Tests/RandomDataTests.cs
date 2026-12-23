@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using HonestWork.Api.Features.Sorting;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace HonestWork.Api.Tests;
 
@@ -49,7 +48,7 @@ public class RandomEndpointTests(SignedInFactory factory) : IClassFixture<Signed
     }
 }
 
-public class OpenApiTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class OpenApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     readonly HttpClient client = factory.CreateClient();
 

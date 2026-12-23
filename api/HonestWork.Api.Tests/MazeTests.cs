@@ -9,19 +9,19 @@ public class MazeTests
 {
     static readonly string[] MayGiveUp = ["drunkmouse", "wallhugger"];
 
-    static readonly Maze[] BraidedMazes = Enumerable.Range(1, 20).Select(seed => MazeGenerator.Generate(new MazeOptions(), seed)).ToArray();
+    static readonly MazeOptions Limits = AppSettings.Read<MazeOptions>(MazeOptions.Section);
+
+    static readonly Maze[] BraidedMazes = Enumerable.Range(1, 20).Select(seed => MazeGenerator.Generate(Limits, seed)).ToArray();
 
     static readonly Maze[] PerfectMazes = Enumerable.Range(1, 20)
         .Select(seed => MazeGenerator.Generate(new MazeOptions { Width = 8, Height = 8, AdditionalPassagesPercent = 0 }, seed))
         .ToArray();
 
-    static readonly MazeOptions Limits = new();
-
     static readonly Maze WalledIn = new(3, 3, Enumerable.Repeat(Walls.All, 9).ToArray(), 0, 8, 0);
 
     public static TheoryData<string> AllSolvers => new(MazeSolvers.Solvers.Keys);
 
-    static int[] Steps(string solver, Maze maze, string type)
+    static int[] Steps(string solver, Maze maze, MazeStepType type)
     {
         return MazeSolvers.Solvers[solver](maze, Limits).Where(step => step.Type == type).Select(step => step.Index).ToArray();
     }
@@ -32,7 +32,7 @@ public class MazeTests
     {
         foreach (var maze in BraidedMazes)
         {
-            var route = Steps(solver, maze, "path");
+            var route = Steps(solver, maze, MazeStepType.Path);
 
             if (route[^1] != maze.Exit)
             {
@@ -51,7 +51,7 @@ public class MazeTests
     [InlineData("bidirectional")]
     public void Shortest_path_solvers_find_a_shortest_route(string solver)
     {
-        Assert.All(BraidedMazes, maze => Assert.Equal(maze.DistancesFrom(maze.Entrance)[maze.Exit] + 1, Steps(solver, maze, "path").Length));
+        Assert.All(BraidedMazes, maze => Assert.Equal(maze.DistancesFrom(maze.Entrance)[maze.Exit] + 1, Steps(solver, maze, MazeStepType.Path).Length));
     }
 
     [Theory]
@@ -60,7 +60,7 @@ public class MazeTests
     {
         foreach (var maze in PerfectMazes)
         {
-            var route = Steps(solver, maze, "path");
+            var route = Steps(solver, maze, MazeStepType.Path);
 
             if (route[^1] != maze.Exit)
             {
@@ -68,14 +68,21 @@ public class MazeTests
                 continue;
             }
 
-            Assert.Equal(Steps("dijkstra", maze, "path"), route);
+            Assert.Equal(Steps("dijkstra", maze, MazeStepType.Path), route);
         }
     }
 
     [Fact]
     public void A_star_never_visits_more_than_dijkstra()
     {
-        Assert.All(BraidedMazes, maze => Assert.True(Steps("astar", maze, "visit").Length <= Steps("dijkstra", maze, "visit").Length));
+        Assert.All(BraidedMazes, maze => Assert.True(Steps("astar", maze, MazeStepType.Visit).Length <= Steps("dijkstra", maze, MazeStepType.Visit).Length));
+    }
+
+    [Fact]
+    public void A_star_visits_less_than_dijkstra_and_greedy_takes_detours()
+    {
+        Assert.True(BraidedMazes.Sum(maze => Steps("astar", maze, MazeStepType.Visit).Length) < BraidedMazes.Sum(maze => Steps("dijkstra", maze, MazeStepType.Visit).Length));
+        Assert.Contains(BraidedMazes, maze => Steps("greedy", maze, MazeStepType.Path).Length > Steps("dijkstra", maze, MazeStepType.Path).Length);
     }
 
     [Theory]
@@ -83,7 +90,7 @@ public class MazeTests
     [InlineData("wallhugger", 3600)]
     public void Walkers_stop_at_their_default_move_limit(string solver, int maxMoves)
     {
-        Assert.All(BraidedMazes, maze => Assert.InRange(Steps(solver, maze, "visit").Length, 1, maxMoves + 1));
+        Assert.All(BraidedMazes, maze => Assert.InRange(Steps(solver, maze, MazeStepType.Visit).Length, 1, maxMoves + 1));
     }
 
     [Theory]
@@ -94,8 +101,8 @@ public class MazeTests
         var fewMoves = new MazeOptions { DrunkMouseMaxMoves = 500, WallHuggerMaxMoves = 500 };
         var maze = BraidedMazes.First(candidate => MazeSolvers.Solvers[solver](candidate, fewMoves).Last().Index != candidate.Exit);
         var steps = MazeSolvers.Solvers[solver](maze, fewMoves).ToList();
-        var route = steps.Where(step => step.Type == "path").Select(step => step.Index).ToArray();
-        Assert.Equal(501, steps.Count(step => step.Type == "visit"));
+        var route = steps.Where(step => step.Type == MazeStepType.Path).Select(step => step.Index).ToArray();
+        Assert.Equal(501, steps.Count(step => step.Type == MazeStepType.Visit));
         Assert.Equal(maze.Entrance, route[0]);
         Assert.All(route.Skip(1), (cell, move) => Assert.Contains(cell, maze.Neighbours(route[move])));
     }

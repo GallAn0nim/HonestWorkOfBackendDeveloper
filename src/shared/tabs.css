@@ -1,0 +1,27 @@
+.tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 0;
+  letter-spacing: 1px;
+}
+
+.tabs button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.tabs button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.tabs button + button {
+  margin-left: -1px;
+}
+
+.tabs [aria-pressed='true'] {
+  position: relative;
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}

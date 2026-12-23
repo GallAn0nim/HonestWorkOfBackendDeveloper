@@ -1,0 +1,37 @@
+.help {
+  display: flex;
+  gap: 8px;
+}
+
+@position-try --screen-bottom {
+  position-area: none;
+  inset: auto 16px 16px;
+  width: auto;
+  margin: 0;
+}
+
+.info {
+  position-anchor: --open-hex;
+  position-area: right;
+  position-try-fallbacks: left, bottom, top, --screen-bottom;
+  inset: auto;
+  margin: 12px;
+  box-sizing: border-box;
+  width: min(280px, calc(100vw - 32px));
+  padding: 16px 16px 12px;
+  background: var(--control-surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.info .round {
+  float: right;
+  margin: -8px -8px 0 8px;
+}
+
+.info-foot {
+  font-size: 12px;
+  color: #a0a0a0;
+}

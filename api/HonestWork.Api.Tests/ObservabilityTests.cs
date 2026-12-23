@@ -14,7 +14,7 @@ namespace HonestWork.Api.Tests;
 public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
 {
     static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
-    static readonly IOptions<ObservabilityOptions> Settings = Options.Create(new ObservabilityOptions());
+    static readonly IOptions<ObservabilityOptions> Settings = Options.Create(AppSettings.Read<ObservabilityOptions>(ObservabilityOptions.Section));
 
     readonly HttpClient client = factory.CreateClient();
 
@@ -80,16 +80,16 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
     [Fact]
     public void Log_history_pages_from_newest_to_oldest()
     {
-        var stream = new LogStream(Settings);
+        var stream = new LogStream(Settings, TimeProvider.System);
 
         for (var index = 1; index <= 5; index++)
         {
-            stream.Write("INFO", "Sorting", $"entry {index}", null, null);
+            stream.Write(LogSeverity.Info, "Sorting", $"entry {index}", null, null);
         }
 
-        var first = stream.Page(null, 2).Value.Select(entry => entry.Id);
-        var second = stream.Page(4, 2).Value.Select(entry => entry.Id);
-        var last = stream.Page(2, 2).Value.Select(entry => entry.Id);
+        var first = PageOf(stream, null, 2).Select(entry => entry.Id);
+        var second = PageOf(stream, 4, 2).Select(entry => entry.Id);
+        var last = PageOf(stream, 2, 2).Select(entry => entry.Id);
 
         Assert.Equal([5L, 4L], first);
         Assert.Equal([3L, 2L], second);
@@ -107,13 +107,13 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
     [Fact]
     public void Log_stream_keeps_exception_details_out()
     {
-        var stream = new LogStream(Settings);
+        var stream = new LogStream(Settings, TimeProvider.System);
         var logger = new LogStreamLoggerProvider(stream).CreateLogger("HonestWork.Api.Features.Race.RaceService");
 
         logger.LogError(new InvalidOperationException("Password=hunter2"), "Race {RaceMode} failed", "atomic");
 
-        var entry = Assert.Single(stream.Page(null, 10).Value);
-        Assert.Equal("ERROR", entry.Level);
+        var entry = Assert.Single(PageOf(stream, null, 10));
+        Assert.Equal(LogSeverity.Error, entry.Level);
         Assert.Equal("Race", entry.Module);
         Assert.Equal("Race atomic failed (InvalidOperationException)", entry.Message);
     }
@@ -128,7 +128,7 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
         await SendAsVisitor("/api/auth/login", new { username = typedUsername, password = "wrong" }, userAgent, address);
         await SendAsVisitor("/api/auth/recover", new { username = typedUsername }, userAgent, address);
 
-        var messages = factory.Services.GetRequiredService<LogStream>().Page(null, 100).Value.Select(entry => entry.Message).ToList();
+        var messages = PageOf(factory.Services.GetRequiredService<LogStream>(), null, 100).Select(entry => entry.Message).ToList();
 
         Assert.Contains(messages, message => message.StartsWith("Sign-in failed"));
         Assert.Contains(messages, message => message.StartsWith("Password recovery matched no user"));
@@ -145,7 +145,7 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
         {
             var detail = await client.GetFromJsonAsync<TraceDetail>($"/api/observability/traces/{queued.RunId}");
 
-            return detail!.Spans.Count(span => span.Source == "API" && span.DurationMs is not null) == 2 ? detail : null;
+            return detail!.Spans.Count(span => span.Source == SpanSource.Api && span.DurationMs is not null) == 2 ? detail : null;
         });
 
         var enqueueRequest = trace.Spans.Single(span => span.Name.EndsWith("api/race/queue"));
@@ -177,9 +177,23 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
     }
 
     [Fact]
+    public async Task Names_severities_and_span_sources_in_the_page_format()
+    {
+        var queued = await (await client.PostAsync("/api/race/queue", null)).Content.ReadFromJsonAsync<QueuedRace>();
+        await client.PostAsync($"/api/race/queue/{queued!.RunId}/process", null);
+        await client.PostAsync($"/api/race/queue/{queued.RunId}/process", null);
+
+        var trace = await client.GetStringAsync($"/api/observability/traces/{queued.RunId}");
+        var history = await client.GetStringAsync("/api/observability/logs/history");
+
+        Assert.All(["API", "QUEUE", "WORKER", "DB"], source => Assert.Contains($"\"source\":\"{source}\"", trace));
+        Assert.All(["INFO", "WARN"], level => Assert.Contains($"\"level\":\"{level}\"", history));
+    }
+
+    [Fact]
     public void Race_traces_keep_only_recent_runs()
     {
-        using var traces = new RaceTraces(Settings, new LogStream(Settings));
+        using var traces = new RaceTraces(Settings, new LogStream(Settings, TimeProvider.System));
         var runIds = Enumerable.Range(0, 11).Select(_ => Guid.NewGuid()).ToList();
 
         foreach (var runId in runIds)
@@ -190,6 +204,14 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
         Assert.Equal(10, traces.Runs().Count);
         Assert.Null(traces.Find(runIds[0]));
         Assert.NotNull(traces.Find(runIds[^1]));
+    }
+
+    static IReadOnlyList<LogEntry> PageOf(LogStream stream, long? before, int size)
+    {
+        var result = stream.Page(before, size);
+        Assert.False(result.IsFailure);
+
+        return result.Value;
     }
 
     Task<HttpContext> SendAsVisitor(string path, object body, string userAgent, IPAddress address)
