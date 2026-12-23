@@ -10,7 +10,7 @@ namespace HonestWork.Api.Features.Cache;
 public class CacheController(CacheService service) : ControllerBase
 {
     [HttpPost("requests")]
-    public async Task<ActionResult<CacheResponse>> Request(Guid sessionId, CancellationToken cancellationToken)
+    public async Task<ActionResult<CacheResponse>> Query(Guid sessionId, CancellationToken cancellationToken)
     {
         var result = await service.Query(sessionId, cancellationToken);
 

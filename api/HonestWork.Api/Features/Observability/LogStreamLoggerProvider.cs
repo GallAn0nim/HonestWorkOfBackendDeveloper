@@ -33,7 +33,10 @@ public sealed class LogStreamLoggerProvider(LogStream stream) : ILoggerProvider
 
     private sealed class LogStreamLogger(LogStream stream, string module) : ILogger
     {
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+        {
+            return null;
+        }
 
         public bool IsEnabled(LogLevel logLevel)
         {

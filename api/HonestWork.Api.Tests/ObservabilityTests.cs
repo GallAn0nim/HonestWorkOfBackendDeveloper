@@ -87,9 +87,9 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
             stream.Write("INFO", "Sorting", $"entry {index}", null, null);
         }
 
-        var first = stream.Page(null, 2).Value.Select(entry => entry.Id);
-        var second = stream.Page(4, 2).Value.Select(entry => entry.Id);
-        var last = stream.Page(2, 2).Value.Select(entry => entry.Id);
+        var first = PageOf(stream, null, 2).Select(entry => entry.Id);
+        var second = PageOf(stream, 4, 2).Select(entry => entry.Id);
+        var last = PageOf(stream, 2, 2).Select(entry => entry.Id);
 
         Assert.Equal([5L, 4L], first);
         Assert.Equal([3L, 2L], second);
@@ -112,7 +112,7 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
 
         logger.LogError(new InvalidOperationException("Password=hunter2"), "Race {RaceMode} failed", "atomic");
 
-        var entry = Assert.Single(stream.Page(null, 10).Value);
+        var entry = Assert.Single(PageOf(stream, null, 10));
         Assert.Equal("ERROR", entry.Level);
         Assert.Equal("Race", entry.Module);
         Assert.Equal("Race atomic failed (InvalidOperationException)", entry.Message);
@@ -128,7 +128,7 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
         await SendAsVisitor("/api/auth/login", new { username = typedUsername, password = "wrong" }, userAgent, address);
         await SendAsVisitor("/api/auth/recover", new { username = typedUsername }, userAgent, address);
 
-        var messages = factory.Services.GetRequiredService<LogStream>().Page(null, 100).Value.Select(entry => entry.Message).ToList();
+        var messages = PageOf(factory.Services.GetRequiredService<LogStream>(), null, 100).Select(entry => entry.Message).ToList();
 
         Assert.Contains(messages, message => message.StartsWith("Sign-in failed"));
         Assert.Contains(messages, message => message.StartsWith("Password recovery matched no user"));
@@ -190,6 +190,14 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
         Assert.Equal(10, traces.Runs().Count);
         Assert.Null(traces.Find(runIds[0]));
         Assert.NotNull(traces.Find(runIds[^1]));
+    }
+
+    static IReadOnlyList<LogEntry> PageOf(LogStream stream, long? before, int size)
+    {
+        var result = stream.Page(before, size);
+        Assert.False(result.IsFailure);
+
+        return result.Value;
     }
 
     Task<HttpContext> SendAsVisitor(string path, object body, string userAgent, IPAddress address)
