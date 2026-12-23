@@ -13,6 +13,8 @@ namespace HonestWork.Api.Tests;
 
 public class SettingsTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
 {
+    const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=none";
+
     [Theory]
     [InlineData("Auth:SuggestionCount", "0")]
     [InlineData("Sorting:MaxItems", "0")]
@@ -28,11 +30,21 @@ public class SettingsTests(SignedInFactory factory) : IClassFixture<SignedInFact
     [InlineData("Cv:DefaultLanguage", "xx")]
     [InlineData("Cv:Labels:en:Skills", "")]
     [InlineData("RateLimiting:Heavy:PermitLimit", "0")]
-    public void An_invalid_setting_stops_the_application(string key, string value)
+    public void An_invalid_setting_stops_the_application_before_it_touches_the_database(string key, string value)
     {
-        var broken = factory.WithWebHostBuilder(builder => builder.UseSetting(key, value));
+        var broken = factory.WithWebHostBuilder(builder => builder
+            .UseSetting(key, value)
+            .UseSetting("ConnectionStrings:HonestWork", UnreachableDatabase));
 
         Assert.Throws<OptionsValidationException>(() => broken.CreateClient());
+    }
+
+    [Fact]
+    public void The_default_language_may_be_written_in_capitals()
+    {
+        var capitals = factory.WithWebHostBuilder(builder => builder.UseSetting("Cv:DefaultLanguage", "EN"));
+
+        capitals.CreateClient();
     }
 
     [Fact]
