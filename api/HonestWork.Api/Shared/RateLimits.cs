@@ -3,22 +3,6 @@ using Microsoft.Extensions.Options;
 
 namespace HonestWork.Api.Shared;
 
-public class RateLimitOptions
-{
-    public const string Section = "RateLimiting";
-
-    public FixedWindowLimit General { get; init; } = new() { PermitLimit = 500, WindowSeconds = 60 };
-    public FixedWindowLimit Auth { get; init; } = new() { PermitLimit = 75, WindowSeconds = 60 };
-    public FixedWindowLimit Heavy { get; init; } = new() { PermitLimit = 150, WindowSeconds = 60 };
-    public int LogStreamConnections { get; init; } = 4;
-}
-
-public class FixedWindowLimit
-{
-    public int PermitLimit { get; init; }
-    public int WindowSeconds { get; init; }
-}
-
 public static class RateLimits
 {
     public const string Auth = "auth";
@@ -27,9 +11,9 @@ public static class RateLimits
 
     private const string UnknownClient = "unknown";
 
-    public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddApiRateLimiting(this IServiceCollection services)
     {
-        services.Configure<RateLimitOptions>(configuration.GetSection(RateLimitOptions.Section));
+        services.AddValidatedOptions<RateLimitOptions>(RateLimitOptions.Section);
 
         return services.AddRateLimiter(limiter =>
         {

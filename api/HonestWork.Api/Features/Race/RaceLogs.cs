@@ -2,11 +2,23 @@ namespace HonestWork.Api.Features.Race;
 
 internal static partial class RaceLogs
 {
+    public static void RaceFinished(this ILogger logger, string raceMode, Guid runId, RaceResult result)
+    {
+        if (result.Success != result.Orders || result.Orders + result.StockLeft != ComicStore.CopiesForSale)
+        {
+            logger.Oversold(raceMode, runId, result.Orders, ComicStore.CopiesForSale, result.DurationMs);
+
+            return;
+        }
+
+        logger.Consistent(raceMode, runId, result.Success, result.Rejected, result.DurationMs);
+    }
+
     [LoggerMessage(EventId = 6001, Level = LogLevel.Information, Message = "Race {RaceMode} {RunId} consistent: {Sold} sold, {Rejected} rejected in {DurationMs:F1} ms")]
-    public static partial void Consistent(this ILogger logger, string raceMode, Guid runId, int sold, int rejected, double durationMs);
+    private static partial void Consistent(this ILogger logger, string raceMode, Guid runId, int sold, int rejected, double durationMs);
 
     [LoggerMessage(EventId = 6002, Level = LogLevel.Warning, Message = "Race {RaceMode} {RunId} oversold: {Orders} orders for {Copies} copy in {DurationMs:F1} ms")]
-    public static partial void Oversold(this ILogger logger, string raceMode, Guid runId, int orders, int copies, double durationMs);
+    private static partial void Oversold(this ILogger logger, string raceMode, Guid runId, int orders, int copies, double durationMs);
 
     [LoggerMessage(EventId = 6003, Level = LogLevel.Warning, Message = "Race {RaceMode} rejected: {RaceLimit} races already running")]
     public static partial void RaceLimitReached(this ILogger logger, string raceMode, int raceLimit);

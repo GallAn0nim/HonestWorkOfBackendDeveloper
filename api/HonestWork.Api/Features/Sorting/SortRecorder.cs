@@ -17,6 +17,7 @@ public class SortRecorder
     public static List<SortStep> Record(int?[] items, Action<SortRecorder> algorithm, int maxSteps)
     {
         var recorder = new SortRecorder(items, maxSteps);
+
         try
         {
             algorithm(recorder);
@@ -30,7 +31,7 @@ public class SortRecorder
 
     public int ValueAt(int index)
     {
-        return items[index]!.Value;
+        return items[index] ?? throw new InvalidOperationException($"The item at {index} was removed.");
     }
 
     public int Compare(int index, int otherIndex)

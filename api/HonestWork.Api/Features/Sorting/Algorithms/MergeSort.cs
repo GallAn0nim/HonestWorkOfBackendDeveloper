@@ -23,7 +23,9 @@ public static class MergeSort
     private static void Merge(SortRecorder items, int start, int middle, int end)
     {
         var left = Enumerable.Range(start, middle - start).Select(items.ValueAt).ToArray();
-        int leftIndex = 0, rightIndex = middle, target = start;
+        var leftIndex = 0;
+        var rightIndex = middle;
+        var target = start;
 
         while (leftIndex < left.Length && rightIndex < end)
         {

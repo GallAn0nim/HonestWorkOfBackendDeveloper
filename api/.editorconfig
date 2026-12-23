@@ -1,5 +1,25 @@
 root = true
 
 [*.cs]
-csharp_prefer_braces = true:warning
+indent_style = space
+indent_size = 4
+
+csharp_new_line_before_open_brace = all
+csharp_prefer_braces = true
+csharp_style_namespace_declarations = file_scoped
+csharp_style_expression_bodied_methods = false
+csharp_style_expression_bodied_constructors = false
+csharp_style_expression_bodied_operators = false
+csharp_style_expression_bodied_local_functions = false
+
 dotnet_diagnostic.IDE0011.severity = warning
+dotnet_diagnostic.IDE0021.severity = warning
+dotnet_diagnostic.IDE0022.severity = warning
+dotnet_diagnostic.IDE0023.severity = warning
+dotnet_diagnostic.IDE0024.severity = warning
+dotnet_diagnostic.IDE0055.severity = warning
+dotnet_diagnostic.IDE0061.severity = warning
+dotnet_diagnostic.IDE0161.severity = warning
+
+[**/Migrations/*.cs]
+generated_code = true

@@ -20,6 +20,7 @@ public class CvService(HonestWorkDbContext database, IOptions<CvOptions> options
         }
 
         var profile = await database.CvProfiles
+            .AsNoTracking()
             .AsSplitQuery()
             .Include(candidate => candidate.Skills.OrderBy(skill => skill.SortOrder))
             .Include(candidate => candidate.Experiences.OrderBy(experience => experience.SortOrder))

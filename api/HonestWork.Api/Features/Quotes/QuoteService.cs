@@ -5,12 +5,12 @@ namespace HonestWork.Api.Features.Quotes;
 
 public class QuoteService(HonestWorkDbContext database)
 {
-    public Task<Quote?> Random(int? except, CancellationToken cancellationToken)
+    public Task<QuoteResponse?> Random(int? except, CancellationToken cancellationToken)
     {
         return database.Quotes
-            .AsNoTracking()
             .OrderBy(quote => quote.Id == except)
             .ThenBy(_ => EF.Functions.Random())
+            .Select(quote => new QuoteResponse(quote.Id, quote.Text))
             .FirstOrDefaultAsync(cancellationToken);
     }
 }

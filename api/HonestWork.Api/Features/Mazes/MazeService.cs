@@ -35,7 +35,7 @@ public class MazeService(IOptions<MazeOptions> options, ILogger<MazeService> log
         }
 
         var steps = solve(MazeGenerator.GenerateWithSteps(settings, request.Seed).Maze, settings).ToList();
-        logger.Solved(request.Algorithm, request.Seed.Value, steps.Count(step => step.Type == MazeStep.VisitType), steps.Count(step => step.Type == MazeStep.PathType));
+        logger.Solved(request.Algorithm, request.Seed.Value, StepsOf(MazeStepType.Visit, steps), StepsOf(MazeStepType.Path, steps));
 
         return new MazeResponse(request.Algorithm, steps);
     }
@@ -47,13 +47,15 @@ public class MazeService(IOptions<MazeOptions> options, ILogger<MazeService> log
             return new ValidationError("algorithms", $"Send at least {MinRacers} different algorithms.");
         }
 
-        if (request.Algorithms.Any(algorithm => algorithm is null || !MazeSolvers.Solvers.ContainsKey(algorithm)))
+        var algorithms = request.Algorithms.OfType<string>().Where(MazeSolvers.Solvers.ContainsKey).ToList();
+
+        if (algorithms.Count != request.Algorithms.Length)
         {
             return new ValidationError("algorithms", $"Use only: {string.Join(", ", MazeSolvers.Solvers.Keys)}.");
         }
 
         var maze = MazeGenerator.Generate(settings, request.Seed);
-        var racers = request.Algorithms.Select(algorithm => new MazeRacer(algorithm!, MazeSolvers.Solvers[algorithm!](maze, settings).ToList())).ToList();
+        var racers = algorithms.Select(algorithm => new MazeRacer(algorithm, MazeSolvers.Solvers[algorithm](maze, settings).ToList())).ToList();
         var finishers = racers.Where(racer => ReachesExit(racer, maze)).ToList();
         var fewestVisits = finishers.Select(Visits).DefaultIfEmpty().Min();
         var winners = finishers.Where(racer => Visits(racer) == fewestVisits).Select(racer => racer.Algorithm).ToList();
@@ -64,11 +66,16 @@ public class MazeService(IOptions<MazeOptions> options, ILogger<MazeService> log
 
     private static int Visits(MazeRacer racer)
     {
-        return racer.Steps.Count(step => step.Type == MazeStep.VisitType);
+        return StepsOf(MazeStepType.Visit, racer.Steps);
+    }
+
+    private static int StepsOf(MazeStepType type, List<MazeStep> steps)
+    {
+        return steps.Count(step => step.Type == type);
     }
 
     private static bool ReachesExit(MazeRacer racer, Maze maze)
     {
-        return racer.Steps is [.., var last] && last.Type == MazeStep.PathType && last.Index == maze.Exit;
+        return racer.Steps is [.., var last] && last.Type == MazeStepType.Path && last.Index == maze.Exit;
     }
 }

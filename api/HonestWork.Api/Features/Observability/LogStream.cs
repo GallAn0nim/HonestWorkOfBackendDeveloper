@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace HonestWork.Api.Features.Observability;
 
-public class LogStream(IOptions<ObservabilityOptions> options)
+public class LogStream(IOptions<ObservabilityOptions> options, TimeProvider time)
 {
     private readonly ObservabilityOptions settings = options.Value;
     private readonly Queue<LogEntry> history = new();
@@ -14,11 +14,11 @@ public class LogStream(IOptions<ObservabilityOptions> options)
     private readonly Lock gate = new();
     private long lastId;
 
-    public void Write(string level, string module, string message, string? traceId, string? spanId)
+    public void Write(LogSeverity level, string module, string message, string? traceId, string? spanId)
     {
         lock (gate)
         {
-            var entry = new LogEntry(++lastId, DateTimeOffset.UtcNow, level, module, message, traceId, spanId);
+            var entry = new LogEntry(++lastId, time.GetUtcNow(), level, module, message, traceId, spanId);
 
             if (history.Count == settings.LogHistorySize)
             {
@@ -42,16 +42,18 @@ public class LogStream(IOptions<ObservabilityOptions> options)
         }
     }
 
-    public Result<IReadOnlyList<LogEntry>> Page(long? before, int size)
+    public Result<IReadOnlyList<LogEntry>> Page(long? before, int? size)
     {
-        if (size < 1 || size > settings.LogMaxPageSize)
+        var pageSize = size ?? settings.LogPageSize;
+
+        if (pageSize < 1 || pageSize > settings.LogMaxPageSize)
         {
             return new ValidationError("size", $"Use a page size from 1 to {settings.LogMaxPageSize}.");
         }
 
         lock (gate)
         {
-            return history.Reverse().Where(entry => before is null || entry.Id < before).Take(size).ToList();
+            return history.Reverse().Where(entry => before is null || entry.Id < before).Take(pageSize).ToList();
         }
     }
 

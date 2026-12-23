@@ -6,14 +6,17 @@ namespace HonestWork.Api.Features.Observability;
 
 public sealed class RequestMetrics : IDisposable
 {
+    public static readonly IReadOnlyList<int> Ranges = [60, 300, 900];
+
     private const string HostingMeter = "Microsoft.AspNetCore.Hosting";
     private const string DurationInstrument = "http.server.request.duration";
+    private const string ApiRoutes = "api/";
     private const string OwnRoutes = "api/observability";
-    private static readonly int[] Ranges = [60, 300, 900];
 
     private readonly ObservabilityOptions settings;
     private readonly IMeterFactory meterFactory;
     private readonly EndpointDataSource endpoints;
+    private readonly TimeProvider time;
     private readonly MeterListener listener = new();
     private readonly Sample[] samples;
     private readonly Dictionary<EndpointKey, long> totals = [];
@@ -22,12 +25,13 @@ public sealed class RequestMetrics : IDisposable
     private int count;
     private long requests;
 
-    public RequestMetrics(IOptions<ObservabilityOptions> options, IMeterFactory meterFactory, EndpointDataSource endpoints)
+    public RequestMetrics(IOptions<ObservabilityOptions> options, IMeterFactory meterFactory, EndpointDataSource endpoints, TimeProvider time)
     {
         settings = options.Value;
         samples = new Sample[settings.MetricSampleCapacity];
         this.meterFactory = meterFactory;
         this.endpoints = endpoints;
+        this.time = time;
         listener.InstrumentPublished = (instrument, subscriber) =>
         {
             if (instrument.Meter.Scope == meterFactory && instrument.Meter.Name == HostingMeter && instrument.Name == DurationInstrument)
@@ -39,20 +43,22 @@ public sealed class RequestMetrics : IDisposable
         listener.Start();
     }
 
-    public Result<MetricsSnapshot> Snapshot(int seconds)
+    public Result<MetricsSnapshot> Snapshot(int? seconds)
     {
-        if (!Ranges.Contains(seconds))
+        var range = seconds ?? settings.MetricsRangeSeconds;
+
+        if (!Ranges.Contains(range))
         {
             return new ValidationError("seconds", $"Use one of: {string.Join(", ", Ranges)}.");
         }
 
-        var now = Environment.TickCount64;
-        var reading = Read(now - seconds * 1000L);
+        var now = time.GetMonotonicMilliseconds();
+        var reading = Read(now - range * 1000L);
         var window = reading.Window;
         var current = window.Count(sample => sample.At > now - settings.CurrentRpsSeconds * 1000L);
         var overview = new MetricsOverview(reading.Total, (double)current / settings.CurrentRpsSeconds, Average(window), Percentile(window, 0.95), ErrorRate(window));
 
-        return new MetricsSnapshot(overview, RpsChart(window, now, seconds), EndpointTable(window, reading.Lifetime, now, seconds));
+        return new MetricsSnapshot(overview, RpsChart(window, now, range), EndpointTable(window, reading.Lifetime, now, range));
     }
 
     public void Dispose()
@@ -91,7 +97,7 @@ public sealed class RequestMetrics : IDisposable
 
         lock (gate)
         {
-            samples[next] = new Sample(Environment.TickCount64, method, route, status, milliseconds);
+            samples[next] = new Sample(time.GetMonotonicMilliseconds(), method, route, status, milliseconds);
             next = (next + 1) % samples.Length;
             count = Math.Min(count + 1, samples.Length);
             var endpoint = new EndpointKey(method, route);
@@ -157,11 +163,18 @@ public sealed class RequestMetrics : IDisposable
 
     private IEnumerable<EndpointKey> KnownEndpoints()
     {
-        return endpoints.Endpoints
-            .OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.RoutePattern.RawText is { } route && route.StartsWith("api/") && !route.StartsWith(OwnRoutes))
-            .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
-                .Select(method => new EndpointKey(method, endpoint.RoutePattern.RawText!)));
+        foreach (var endpoint in endpoints.Endpoints.OfType<RouteEndpoint>())
+        {
+            if (endpoint.RoutePattern.RawText is not { } route || !route.StartsWith(ApiRoutes) || route.StartsWith(OwnRoutes))
+            {
+                continue;
+            }
+
+            foreach (var method in endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
+            {
+                yield return new EndpointKey(method, route);
+            }
+        }
     }
 
     private static double? Average(List<Sample> calls)

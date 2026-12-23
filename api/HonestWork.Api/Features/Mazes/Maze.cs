@@ -1,16 +1,5 @@
 namespace HonestWork.Api.Features.Mazes;
 
-[Flags]
-public enum Walls
-{
-    None = 0,
-    North = 1,
-    East = 2,
-    South = 4,
-    West = 8,
-    All = North | East | South | West,
-}
-
 public record Maze(int Width, int Height, IReadOnlyList<Walls> Cells, int Entrance, int Exit, int Seed)
 {
     public const int Outside = -1;

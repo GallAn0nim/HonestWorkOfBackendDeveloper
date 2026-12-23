@@ -1,29 +1,37 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Options;
+
 namespace HonestWork.Api.Features.Cv;
 
-public class CvOptions
+public class CvOptions : IValidatableObject
 {
     public const string Section = "Cv";
 
+    [Required]
     public string DefaultLanguage { get; init; } = string.Empty;
+
+    [ValidateObjectMembers]
     public CvPageOptions Page { get; init; } = new();
+
+    [MinLength(1)]
     public Dictionary<string, CvLabels> Labels { get; init; } = [];
-}
 
-public class CvPageOptions
-{
-    public float WidthMm { get; init; }
-    public float HeightMm { get; init; }
-    public float Margin { get; init; }
-    public float FontSize { get; init; }
-}
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (!Labels.ContainsKey(DefaultLanguage.ToLowerInvariant()))
+        {
+            yield return new ValidationResult($"{nameof(Labels)} must contain the {nameof(DefaultLanguage)} '{DefaultLanguage}'.");
+        }
 
-public class CvLabels
-{
-    public string Skills { get; init; } = string.Empty;
-    public string Experience { get; init; } = string.Empty;
-    public string Education { get; init; } = string.Empty;
-    public string Languages { get; init; } = string.Empty;
-    public string Thesis { get; init; } = string.Empty;
-    public string Technologies { get; init; } = string.Empty;
-    public string Present { get; init; } = string.Empty;
+        foreach (var (language, labels) in Labels)
+        {
+            var errors = new List<ValidationResult>();
+            Validator.TryValidateObject(labels, new ValidationContext(labels), errors, validateAllProperties: true);
+
+            foreach (var error in errors)
+            {
+                yield return new ValidationResult($"{nameof(Labels)}:{language}: {error.ErrorMessage}");
+            }
+        }
+    }
 }
