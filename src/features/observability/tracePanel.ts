@@ -1,4 +1,5 @@
-import { api } from './engine';
+import { api } from '@/shared/api';
+import { findIn, itemAt } from '@/shared/lookups';
 import { logRow } from './logsPanel';
 import {
   formatSpanMs,
@@ -22,7 +23,6 @@ import {
   type TraceSpan,
   type TraceStatus,
 } from './traceJourney';
-import { findIn, itemAt } from './lookups';
 
 type TraceRun = {
   runId: string;

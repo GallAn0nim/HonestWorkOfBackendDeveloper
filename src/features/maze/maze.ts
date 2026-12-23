@@ -1,4 +1,4 @@
-import { itemAt, present } from './lookups';
+import { itemAt, present } from '@/shared/lookups';
 
 export type Maze = { width: number; height: number; cells: number[]; entrance: number; exit: number; seed: number };
 export type MazeStep = { type: 'visit'; index: number } | { type: 'path'; index: number };

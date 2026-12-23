@@ -1,4 +1,5 @@
-import { api } from './engine';
+import { api } from '@/shared/api';
+import { findIn } from '@/shared/lookups';
 import {
   formatCount,
   formatTimestamp,
@@ -9,7 +10,6 @@ import {
   SHORT_TRACE_LENGTH,
   type LogEntry,
 } from './observability';
-import { findIn } from './lookups';
 
 const LOGS_URL = '/api/observability/logs';
 const LOG_HISTORY_URL = '/api/observability/logs/history';

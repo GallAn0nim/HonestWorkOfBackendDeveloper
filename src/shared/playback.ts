@@ -1,14 +1,11 @@
+import { failureText, UNREACHABLE } from './failureText';
+import { helpButtons, helpPopovers } from './help';
 import { findIn, itemAt } from './lookups';
+import { createSpeed, speedControl } from './speed';
 
 export const STEP_BUDGET = 5_000;
-export function yesNo(value: boolean) {
-  return value ? 'YES' : 'NO';
-}
-
 const API_TIMEOUT_MS = 2000;
 const NEXT_RUN_DELAY_MS = 1500;
-const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
-const NORMAL_SPEED = SPEEDS.indexOf(1);
 
 export type Run<Step> = {
   name: string;
@@ -68,67 +65,6 @@ export function advance<Step>(
   return state.steps >= budget ? 'budget' : 'step';
 }
 
-export class ApiError extends Error {
-  readonly status: number;
-  readonly detail?: string;
-
-  constructor(status: number, body: { errors?: Record<string, string[]>; detail?: string } | null) {
-    super(`API ${status}`);
-    this.status = status;
-    this.detail = Object.values(body?.errors ?? {})[0]?.[0] ?? body?.detail;
-  }
-}
-
-class UnreachableError extends Error {}
-
-const UNREACHABLE = '✕ API UNREACHABLE';
-const GATEWAY_STATUSES = [502, 503, 504];
-
-export function failureText(error: unknown) {
-  if (error instanceof UnreachableError || error instanceof DOMException) {
-    return UNREACHABLE;
-  }
-
-  if (!(error instanceof ApiError)) {
-    return '✕ ERROR';
-  }
-
-  if (GATEWAY_STATUSES.includes(error.status)) {
-    return UNREACHABLE;
-  }
-
-  if (error.status === 401) {
-    return '✕ SIGNED OUT: SIGN IN AGAIN';
-  }
-
-  if (error.status === 429) {
-    return error.detail ?? '✕ TOO MANY REQUESTS: WAIT A MINUTE';
-  }
-
-  return error.detail ?? `✕ API ERROR ${error.status}`;
-}
-
-export async function api<T>(path: string, signal: AbortSignal, body?: unknown): Promise<T> {
-  const response = await fetch(path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal,
-  }).catch((error: unknown) => {
-    throw new UnreachableError('API unreachable', { cause: error });
-  });
-
-  if (!response.ok) {
-    throw new ApiError(response.status, await response.json().catch(() => null));
-  }
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return response.json();
-}
-
 function loadSteps<Step>(run: Run<Step>) {
   return run.remote(AbortSignal.timeout(API_TIMEOUT_MS)).then(
     (steps) => ({ steps, failure: '', source: 'Ran on the .NET API.' }),
@@ -143,58 +79,6 @@ function loadSteps<Step>(run: Run<Step>) {
       };
     },
   );
-}
-
-function helpPopover(id: string, body: string) {
-  return `
-  <div id="${id}" class="info" popover>
-    <button type="button" class="round" popovertarget="${id}" popovertargetaction="hide" aria-label="Close info">✕</button>
-    ${body}
-  </div>`;
-}
-
-export function helpButtons(id: string, label: string) {
-  return `
-  <span class="help open-only">
-    <button type="button" class="round info-btn" popovertarget="${id}-about" aria-label="About ${label}">i</button>
-    <button type="button" class="round tech-btn" popovertarget="${id}-info" aria-label="How ${label} works">t</button>
-  </span>`;
-}
-
-export function helpPopovers(id: string, about: string, tech: string) {
-  return helpPopover(`${id}-about`, about) + helpPopover(`${id}-info`, tech);
-}
-
-export const speedControl = `
-  <div class="speed open-only" role="group" aria-label="Animation speed">
-    <button type="button" class="round" data-speed="-1" aria-label="Slower">−</button>
-    <output class="speed-value">1×</output>
-    <button type="button" class="round" data-speed="1" aria-label="Faster">+</button>
-  </div>`;
-
-export function createSpeed(control: HTMLElement, onChange: () => void) {
-  const value = findIn(control, 'output');
-  const buttons = control.querySelectorAll<HTMLButtonElement>('[data-speed]');
-  let index = NORMAL_SPEED;
-
-  function show() {
-    value.textContent = `${SPEEDS[index]}×`;
-    buttons.forEach((button) => {
-      const next = index + Number(button.dataset.speed);
-      button.disabled = next < 0 || next >= SPEEDS.length;
-    });
-  }
-
-  buttons.forEach((button) => {
-    button.addEventListener('click', () => {
-      index += Number(button.dataset.speed);
-      show();
-      onChange();
-    });
-  });
-  show();
-
-  return { interval: (baseMs: number) => baseMs / itemAt(SPEEDS, index) };
 }
 
 function frame(spec: ModuleSpec<unknown>) {

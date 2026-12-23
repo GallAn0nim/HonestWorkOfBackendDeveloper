@@ -1,5 +1,5 @@
+import { findIn, itemAt } from '@/shared/lookups';
 import { formatClock, formatCount, formatMs, formatPercent, panelTools } from './observability';
-import { findIn, itemAt } from './lookups';
 
 type EndpointMetrics = {
   method: string;

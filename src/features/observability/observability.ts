@@ -1,4 +1,4 @@
-import { findIn } from './lookups';
+import { findIn } from '@/shared/lookups';
 
 type Level = 'INFO' | 'WARN' | 'ERROR';
 

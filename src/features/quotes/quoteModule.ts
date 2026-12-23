@@ -1,5 +1,7 @@
-import { api, failureText, helpButtons, helpPopovers } from './engine';
-import { findIn } from './lookups';
+import { api } from '@/shared/api';
+import { failureText } from '@/shared/failureText';
+import { helpButtons, helpPopovers } from '@/shared/help';
+import { findIn } from '@/shared/lookups';
 
 const ROTATE_MS = 8000;
 const API_TIMEOUT_MS = 3000;

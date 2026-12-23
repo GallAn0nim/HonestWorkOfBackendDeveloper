@@ -1,5 +1,7 @@
-import { api, ApiError, failureText, helpButtons, helpPopovers } from './engine';
-import { findIn, present } from './lookups';
+import { api, ApiError } from '@/shared/api';
+import { failureText } from '@/shared/failureText';
+import { helpButtons, helpPopovers } from '@/shared/help';
+import { findIn, present } from '@/shared/lookups';
 
 const API_TIMEOUT_MS = 2000;
 const NUDGE_FROM_FAILURE = 3;

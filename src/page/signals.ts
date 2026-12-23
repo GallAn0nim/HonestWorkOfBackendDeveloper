@@ -1,5 +1,5 @@
+import { itemAt, present } from '@/shared/lookups';
 import type { Honeycomb, Point } from './honeycomb';
-import { itemAt, present } from './lookups';
 
 export const SIGNAL_MS = 1000;
 const TRAIL_MS = 450;

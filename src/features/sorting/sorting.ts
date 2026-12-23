@@ -1,4 +1,4 @@
-import { itemAt } from './lookups';
+import { itemAt } from '@/shared/lookups';
 
 export type Slot = number | null;
 export type SortStep =

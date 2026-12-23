@@ -1,6 +1,8 @@
-import { api, createModule, yesNo, type Run } from './engine';
+import { api } from '@/shared/api';
+import { createModule, type Run } from '@/shared/playback';
+import { yesNo } from '@/shared/yesNo';
+import { findIn, itemAt } from '@/shared/lookups';
 import { ALGORITHMS, parseInput, replay, validate, type SortStep, type Slot } from './sorting';
-import { findIn, itemAt } from './lookups';
 
 const ITEM_COUNT = 12;
 

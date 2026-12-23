@@ -1,4 +1,7 @@
-import { api, createModule, yesNo, type Run } from './engine';
+import { api } from '@/shared/api';
+import { createModule, type Run } from '@/shared/playback';
+import { yesNo } from '@/shared/yesNo';
+import { findIn, itemAt, present } from '@/shared/lookups';
 import { createMazeRace } from './mazeRace';
 import {
   fromApi,
@@ -13,7 +16,6 @@ import {
   type Maze,
   type MazeStep,
 } from './maze';
-import { findIn, itemAt, present } from './lookups';
 
 const SEED_LIMIT = 2 ** 31;
 

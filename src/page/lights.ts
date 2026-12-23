@@ -1,6 +1,6 @@
+import { itemAt, present } from '@/shared/lookups';
 import { edgesOf, type Edge, type Honeycomb, type Point } from './honeycomb';
 import { reducedMotion, SIGNAL_MS, type SignalRun } from './signals';
-import { itemAt, present } from './lookups';
 
 const LIGHT_FADE_MS = 600;
 const DARK_VEIL = 0.98;

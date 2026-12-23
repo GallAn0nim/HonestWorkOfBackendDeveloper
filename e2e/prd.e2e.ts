@@ -581,7 +581,7 @@ test.describe('.NET API', () => {
   test('the page lists exactly the algorithms the API supports', async ({ page }) => {
     await page.goto('/');
     const keys = await page.evaluate(async () => {
-      const { ALGORITHMS } = await import('/src/sorting.ts');
+      const { ALGORITHMS } = await import('/src/features/sorting/sorting.ts');
       const { algorithms } = await (await fetch('/api/sort/algorithms')).json();
 
       return { page: ALGORITHMS.map((algorithm: { key: string }) => algorithm.key), api: algorithms };

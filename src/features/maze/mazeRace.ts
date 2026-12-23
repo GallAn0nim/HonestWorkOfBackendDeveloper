@@ -1,4 +1,7 @@
-import { api, createSpeed, failureText, speedControl } from './engine';
+import { api } from '@/shared/api';
+import { failureText } from '@/shared/failureText';
+import { createSpeed, speedControl } from '@/shared/speed';
+import { findIn, itemAt } from '@/shared/lookups';
 import {
   checkRace,
   fromApi,
@@ -11,7 +14,6 @@ import {
   type Racer,
   type Solver,
 } from './maze';
-import { findIn, itemAt } from './lookups';
 
 const RACER_COUNT = 5;
 const TICK_MS = 25;
