@@ -1,8 +1,9 @@
 import { api } from '@/shared/api';
 import { failureText } from '@/shared/failureText';
 import { findIn } from '@/shared/lookups';
-import { createRaceDiagram, type Mode, type RaceState } from './raceDiagram';
-import { COMICS, CUSTOMERS, raceMarkup } from './raceMarkup';
+import { createSettingsLoader, showSettings } from '@/shared/settings';
+import { createRaceDiagram, type Mode, type RaceSettings, type RaceState } from './raceDiagram';
+import { raceMarkup } from './raceMarkup';
 import { wait } from './wait';
 import './race.css';
 
@@ -23,6 +24,8 @@ type RaceResult = {
 const API_TIMEOUT_MS = 7000;
 const LOOP_MS = 2000;
 const RESULT_MS = 1500;
+
+const loadSettings = createSettingsLoader<RaceSettings>('/api/race/settings');
 
 const CONSISTENT_DETAIL: Record<Mode, string> = {
   unsafe: 'Every customer read the stock before anyone wrote it.',
@@ -47,6 +50,8 @@ export function createRaceModule(onTrace: (runId: string) => void) {
   const status = find('.status');
   const statusShort = find('.status-short');
 
+  let settings: RaceSettings | null = null;
+  let active = false;
   let mode: Mode = 'unsafe';
   let run = 0;
   let loop = 0;
@@ -74,19 +79,51 @@ export function createRaceModule(onTrace: (runId: string) => void) {
     delete element.dataset.result;
   }
 
+  function showReady() {
+    const detail = settings ? `${settings.customers} requests will hit the API at once.` : '';
+    setStatus('READY', 'READY', detail, false);
+  }
+
   function setState(state: RaceState) {
     diagram.showState(state);
-    raceButton.disabled = state === 'racing' || state === 'queued';
+    raceButton.disabled = !settings || state === 'racing' || state === 'queued';
   }
 
   function clear() {
     run++;
     setState('idle');
-    diagram.clear();
-    ['success', 'rejected', 'orders'].forEach((key) => put(key, '–'));
-    put('stock', String(COMICS));
+    ['success', 'rejected', 'orders', 'stock'].forEach((key) => put(key, '–'));
     find('.race-chip').textContent = '';
-    setStatus('READY', 'READY', `${CUSTOMERS} requests will hit the API at once.`, false);
+
+    if (settings) {
+      diagram.clear();
+      put('stock', String(settings.comics));
+      showReady();
+    }
+  }
+
+  async function prepare() {
+    if (settings) {
+      return true;
+    }
+
+    setStatus('LOADING…', 'LOADING', '', false);
+
+    try {
+      settings = await loadSettings();
+    } catch (error) {
+      if (active) {
+        setStatus(failureText(error), '✕ FAILED', '', true);
+      }
+
+      return false;
+    }
+
+    showSettings(element, settings);
+    diagram.setUp(settings);
+    clear();
+
+    return true;
   }
 
   function selectMode(next: Mode) {
@@ -97,8 +134,8 @@ export function createRaceModule(onTrace: (runId: string) => void) {
     clear();
   }
 
-  function showResult(result: RaceResult) {
-    const consistent = result.success === result.orders && result.orders + result.stockLeft === COMICS;
+  function showResult(result: RaceResult, comics: number) {
+    const consistent = result.success === result.orders && result.orders + result.stockLeft === comics;
     setState(consistent ? 'consistent' : 'oversold');
     diagram.showPurchases(result.purchases);
     put('success', String(result.success));
@@ -114,7 +151,7 @@ export function createRaceModule(onTrace: (runId: string) => void) {
     }
 
     setStatus(
-      `OVERSOLD: ${result.orders} ORDERS FOR ${COMICS} COMIC`,
+      `OVERSOLD: ${result.orders} ORDERS FOR ${comics} COMIC`,
       'OVERSOLD',
       'Race condition reproduced. Inventory is inconsistent.',
       true,
@@ -171,6 +208,11 @@ export function createRaceModule(onTrace: (runId: string) => void) {
   }
 
   async function race() {
+    if (!settings) {
+      return;
+    }
+
+    const { customers, comics } = settings;
     clear();
     const current = run;
 
@@ -179,13 +221,13 @@ export function createRaceModule(onTrace: (runId: string) => void) {
     }
 
     setState('racing');
-    setStatus('RACING…', 'RACING', `${CUSTOMERS} customers want ${COMICS} comic.`, false);
+    setStatus('RACING…', 'RACING', `${customers} customers want ${comics} comic.`, false);
 
     try {
       const result = await play(isCurrent, AbortSignal.timeout(API_TIMEOUT_MS));
 
       if (isCurrent()) {
-        showResult(result);
+        showResult(result, comics);
       }
     } catch (error) {
       if (isCurrent()) {
@@ -196,6 +238,14 @@ export function createRaceModule(onTrace: (runId: string) => void) {
   }
 
   async function loopRaces(id: number) {
+    if (!(await prepare())) {
+      if (id === loop) {
+        loop = 0;
+      }
+
+      return;
+    }
+
     while (id === loop) {
       const startedAt = performance.now();
       await race();
@@ -220,18 +270,29 @@ export function createRaceModule(onTrace: (runId: string) => void) {
   });
 
   selectMode(mode);
+  showReady();
 
   return {
     element,
-    setActive(active: boolean) {
+    setActive(isActive: boolean) {
+      active = isActive;
+
       if (active && !isOpen() && !loop) {
         loop = ++loops;
         loopRaces(loop);
       }
 
+      if (active && isOpen()) {
+        prepare();
+      }
+
       if (!active && loop) {
         loop = 0;
         clear();
+      }
+
+      if (!active && !settings) {
+        showReady();
       }
     },
   };

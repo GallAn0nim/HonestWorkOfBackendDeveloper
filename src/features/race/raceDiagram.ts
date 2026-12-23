@@ -1,10 +1,17 @@
 import { findIn, itemAt } from '@/shared/lookups';
-import { CHANNEL_SLOTS, COMICS, CUSTOMERS } from './raceMarkup';
+import { customerDots, customerLanes, seatCustomers } from './raceCustomers';
+import { CHANNEL_SLOTS } from './raceMarkup';
 import { wait } from './wait';
 
 export type Mode = 'unsafe' | 'atomic' | 'queue';
+export type RaceSettings = {
+  customers: number;
+  comics: number;
+};
+
 export type RaceState = 'idle' | 'racing' | 'queued' | 'consistent' | 'oversold';
 
+const MODES: Mode[] = ['unsafe', 'atomic', 'queue'];
 const HOP_MS = 350;
 const FLASH_MS = 300;
 const PULSE_COLOR = '#eaffdc';
@@ -13,9 +20,24 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function createRaceDiagram(diagram: SVGSVGElement) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const clients = [...diagram.querySelectorAll<SVGCircleElement>('.client')];
   const channelSlots = [...diagram.querySelectorAll<SVGRectElement>('.slot')];
   const particles = findIn<SVGGElement>(diagram, '.particles');
+  let clients: SVGCircleElement[] = [];
+  let settings: RaceSettings = { customers: 0, comics: 0 };
+
+  function setUp(raceSettings: RaceSettings) {
+    settings = raceSettings;
+    const seating = seatCustomers(settings.customers);
+    findIn(diagram, '.clients').innerHTML = customerDots(seating);
+    clients = [...diagram.querySelectorAll<SVGCircleElement>('.client')];
+    MODES.forEach((mode) => {
+      findIn(diagram, `.stage-${mode} .lanes`).innerHTML = customerLanes(mode, seating);
+    });
+    diagram.setAttribute(
+      'aria-label',
+      `${settings.customers} customers race for ${settings.comics} limited edition comic`,
+    );
+  }
 
   function showMode(mode: Mode) {
     diagram.dataset.mode = mode;
@@ -31,7 +53,7 @@ export function createRaceDiagram(diagram: SVGSVGElement) {
 
   function showChannel(queued: number) {
     channelSlots.forEach((slot, index) =>
-      slot.classList.toggle('filled', index < Math.ceil((queued * CHANNEL_SLOTS) / CUSTOMERS)),
+      slot.classList.toggle('filled', index < Math.ceil((queued * CHANNEL_SLOTS) / settings.customers)),
     );
     findIn(diagram, '.channel-label').textContent = queued ? `CHANNEL (${queued})` : 'CHANNEL';
   }
@@ -51,7 +73,7 @@ export function createRaceDiagram(diagram: SVGSVGElement) {
     particles.replaceChildren();
     clients.forEach((client) => client.setAttribute('class', 'client'));
     showChannel(0);
-    showComics(COMICS);
+    showComics(settings.comics);
   }
 
   function travel(line: SVGPathElement, isCurrent: () => boolean) {
@@ -117,6 +139,7 @@ export function createRaceDiagram(diagram: SVGSVGElement) {
     flash,
     send,
     sendEveryone,
+    setUp,
     showChannel,
     showComics,
     showMode,

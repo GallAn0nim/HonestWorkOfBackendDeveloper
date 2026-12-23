@@ -13,6 +13,16 @@ public class RaceTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
     readonly HttpClient client = factory.CreateClient();
 
     [Fact]
+    public async Task Settings_tell_the_configured_customers_and_the_comics_for_sale()
+    {
+        var visitor = WithSetting("Race:Customers", "7");
+
+        var settings = await visitor.GetFromJsonAsync<RaceSettings>("/api/race/settings");
+
+        Assert.Equal(new RaceSettings(Customers: 7, Comics: 1), settings);
+    }
+
+    [Fact]
     public async Task Atomic_sells_the_only_comic_to_exactly_one_customer()
     {
         var result = await Race("/api/race/atomic");

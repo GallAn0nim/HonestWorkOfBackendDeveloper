@@ -4,7 +4,7 @@ import { helpButtons, helpPopovers } from '@/shared/help';
 import { findIn, itemAt, present } from '@/shared/lookups';
 import { createLogsPanel, logsMarkup } from './logsPanel';
 import { createMetricsPanel, metricsMarkup, type MetricsSnapshot } from './metricsPanel';
-import { icons, MAX_ROWS, POLL_MS } from './observability';
+import { icons, POLL_MS } from './observability';
 import { createTracePanel, traceMarkup } from './tracePanel';
 import './observability.css';
 
@@ -35,7 +35,7 @@ const markup = `
     'obs',
     '<p>A live look inside the API behind this page: the logs it writes, how fast every endpoint answers and a trace of each queued race. Use the other hexes and watch them show up here.</p>',
     `
-    <p>Logs: every ILogger entry written by the API goes through a custom logger provider into a ${MAX_ROWS}-entry in-memory buffer and streams here over Server-Sent Events.</p>
+    <p>Logs: every ILogger entry written by the API goes through a custom logger provider into a limited in-memory buffer and streams here over Server-Sent Events.</p>
     <p>Metrics: a MeterListener reads ASP.NET Core's own http.server.request.duration histogram and aggregates it per route template.</p>
     <p>Trace: an ActivityListener records the System.Diagnostics activities of QUEUE races. Each channel message carries its enqueue ActivityContext, so the worker span continues that trace and links back to the process request.</p>
     <p class="info-foot">Real requests from every hex · no Prometheus, no Grafana</p>`,

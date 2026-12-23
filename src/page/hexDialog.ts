@@ -35,8 +35,8 @@ export function createHexDialog(isLit: () => boolean, onClosed: () => void) {
 
     const { module, hex } = openFrom;
     openFrom = null;
-    module.setActive(isLit());
     delete module.element.dataset.open;
+    module.setActive(isLit());
     findIn(hex, '.hex-inner').append(module.element);
     hex.focus({ preventScroll: true });
     onClosed();

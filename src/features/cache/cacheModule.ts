@@ -2,18 +2,27 @@ import { api } from '@/shared/api';
 import { failureText } from '@/shared/failureText';
 import { helpButtons, helpPopovers } from '@/shared/help';
 import { findIn } from '@/shared/lookups';
+import { createSettingsLoader, setting, showSettings } from '@/shared/settings';
 import './cache.css';
 
 const API_TIMEOUT_MS = 7000;
 const AUTO_SEND_MS = 1000;
 const HOP_MS = 280;
 const BURST_SIZE = 5;
+const SECONDS_PER_MINUTE = 60;
 const PULSE_COLOR = '#eaffdc';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const SOURCE_LINE = 'M40 70 L146 70';
 const POSTGRESQL_LINE = 'M154 70 C190 70 200 32 232 32';
 const CACHE_LINE = 'M154 70 C190 70 200 106 226 106';
+
+type CacheSettings = {
+  activateAtRps: number;
+  entrySeconds: number;
+  maxConcurrentQueries: number;
+  sessionIdleSeconds: number;
+};
 
 type Metrics = {
   rps: number;
@@ -28,6 +37,8 @@ type Reply = {
   latencyMs: number;
   metrics: Metrics;
 };
+
+const loadSettings = createSettingsLoader<CacheSettings>('/api/cache/settings');
 
 function layer(offset: number, y: number) {
   return `<polygon class="layer" points="${232 + offset},${y} ${260 + offset},${y - 7} ${288 + offset},${y} ${260 + offset},${y + 7}"/>`;
@@ -44,7 +55,7 @@ const markup = `
     <path class="line line-postgresql" d="${POSTGRESQL_LINE}"/>
     <path class="line line-cache" d="${CACHE_LINE}"/>
     <line class="threshold-stem" x1="150" y1="30" x2="150" y2="66"/>
-    <g class="threshold"><rect x="94" y="10" width="112" height="20" rx="4"/><text x="150" y="23.5" text-anchor="middle">SWITCH @ 4 RPS</text></g>
+    <g class="threshold"><rect x="94" y="10" width="112" height="20" rx="4"/><text x="150" y="23.5" text-anchor="middle">SWITCH @ <tspan data-setting="activateAtRps">–</tspan> RPS</text></g>
     <circle class="junction" cx="150" cy="70" r="4"/>
     <g class="send" data-a="send" role="button" tabindex="0" aria-label="Send request"><circle cx="22" cy="70" r="18"/><text x="22" y="46" text-anchor="middle" class="tag">SEND</text></g>
     <g class="database"><ellipse cx="260" cy="22" rx="16" ry="6"/><path d="M244 22v20c0 3.3 7.2 6 16 6s16-2.7 16-6V22M244 32c0 3.3 7.2 6 16 6s16-2.7 16-6"/><text x="260" y="62" text-anchor="middle" class="tag">POSTGRESQL</text></g>
@@ -66,13 +77,21 @@ const markup = `
   <div class="mod-status"><span class="status" role="status"></span><span class="status-short" aria-hidden="true"></span></div>
   ${helpPopovers(
     'cache',
-    '<p>Shows how a cache takes load off a database. Send requests slowly and every answer comes from PostgreSQL. Send 4 or more per second, or a burst, and the API switches to an in-memory cache. Watch the latency and the DB query count.</p>',
+    `<p>Shows how a cache takes load off a database. Send requests slowly and every answer comes from PostgreSQL. Send ${setting('activateAtRps')} or more per second, or a burst, and the API switches to an in-memory cache. Watch the latency and the DB query count.</p>`,
     `
     <p>Every request runs a sales report in PostgreSQL: orders joined with products and categories, grouped and summed.</p>
-    <p>The API counts requests per second for your session. From 4 per second it serves the report through .NET HybridCache, in memory only, for 30 seconds, so only a cache miss touches the database.</p>
-    <p>At most 4 queries hit the database at once, and an idle session is dropped after 2 minutes.</p>
+    <p>The API counts requests per second for your session. From ${setting('activateAtRps')} per second it serves the report through .NET HybridCache, in memory only, for ${setting('entryLifetime')}, so only a cache miss touches the database.</p>
+    <p>At most ${setting('maxConcurrentQueries')} queries hit the database at once, and an idle session is dropped after ${setting('sessionIdleTime')}.</p>
     <p class="info-foot">Real PostgreSQL queries · latency measured by the API</p>`,
   )}`;
+
+function duration(seconds: number) {
+  const wholeMinutes = seconds % SECONDS_PER_MINUTE === 0;
+  const count = wholeMinutes ? seconds / SECONDS_PER_MINUTE : seconds;
+  const unit = wholeMinutes ? 'minute' : 'second';
+
+  return `${count} ${unit}${count === 1 ? '' : 's'}`;
+}
 
 export function createCacheModule() {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -95,6 +114,7 @@ export function createCacheModule() {
   const statusShort = find('.status-short');
 
   let sessionId = crypto.randomUUID();
+  let active = false;
   let timer = 0;
 
   function isOpen() {
@@ -244,6 +264,27 @@ export function createCacheModule() {
     return Promise.all(Array.from({ length: BURST_SIZE }, send));
   }
 
+  async function start() {
+    try {
+      const settings = await loadSettings();
+      showSettings(element, {
+        ...settings,
+        entryLifetime: duration(settings.entrySeconds),
+        sessionIdleTime: duration(settings.sessionIdleSeconds),
+      });
+    } catch (error) {
+      if (active) {
+        fail(error);
+      }
+
+      return;
+    }
+
+    if (active && !timer) {
+      timer = setInterval(send, AUTO_SEND_MS);
+    }
+  }
+
   const actions: Record<string, () => unknown> = { send, burst: sendBurst, reset };
 
   function runAction(event: Event) {
@@ -271,9 +312,11 @@ export function createCacheModule() {
 
   return {
     element,
-    setActive(active: boolean) {
+    setActive(isActive: boolean) {
+      active = isActive;
+
       if (active && !timer) {
-        timer = setInterval(send, AUTO_SEND_MS);
+        start();
       }
 
       if (!active && timer) {

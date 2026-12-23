@@ -1,35 +1,7 @@
 import { helpButtons, helpPopovers } from '@/shared/help';
-import { itemAt } from '@/shared/lookups';
+import { setting } from '@/shared/settings';
 
-type Seat = {
-  x: number;
-  y: number;
-};
-
-export const CUSTOMERS = 20;
-export const COMICS = 1;
 export const CHANNEL_SLOTS = 6;
-const CLIENT_COLUMNS = 5;
-const ROWS = [34, 45, 56, 67];
-
-const seats: Seat[] = Array.from({ length: CUSTOMERS }, (_, index) => ({
-  x: 12 + (index % CLIENT_COLUMNS) * 11,
-  y: itemAt(ROWS, Math.floor(index / CLIENT_COLUMNS)),
-}));
-
-const clients = seats.map(({ x, y }) => `<circle class="client" cx="${x}" cy="${y}" r="3"/>`).join('');
-
-function fan(targetX: number) {
-  return ROWS.map((y) => `<path class="flow" d="M60 ${y} C86 ${y} 90 52 ${targetX} 52"/>`).join('');
-}
-
-function routes(route: (seat: Seat) => string) {
-  return seats.map((seat) => `<path class="route" d="${route(seat)}"/>`).join('');
-}
-
-function fanRoute(end: string) {
-  return ({ x, y }: Seat) => `M${x} ${y} H60 C86 ${y} 90 52 ${end}`;
-}
 
 const slots = Array.from(
   { length: CHANNEL_SLOTS },
@@ -52,26 +24,24 @@ export const raceMarkup = `
     ${helpButtons('race', 'Race Condition')}
   </div>
   <div class="mod-title open-only"><span class="alg">Limited Edition Comics</span></div>
-  <p class="race-subtitle open-only">${CUSTOMERS} concurrent customers. ${COMICS} copy left. Different strategies.</p>
+  <p class="race-subtitle open-only">${setting('customers')} concurrent customers. ${setting('comics')} copy left. Different strategies.</p>
   <div class="race-modes tabs open-only" role="group" aria-label="Strategy">
     <button type="button" data-mode="unsafe" aria-pressed="true">${icons.unsafe}UNSAFE</button>
     <button type="button" data-mode="atomic" aria-pressed="false">${icons.atomic}ATOMIC</button>
     <button type="button" data-mode="queue" aria-pressed="false">${icons.queue}QUEUE</button>
   </div>
-  <svg class="race-flow diagram" viewBox="-8 0 330 100" role="img" aria-label="${CUSTOMERS} customers race for ${COMICS} limited edition comic">
+  <svg class="race-flow diagram" viewBox="-8 0 330 100" role="img" aria-label="Customers race for a limited edition comic">
     <defs><marker id="race-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 6 3 0 6Z"/></marker></defs>
-    <g class="clients">${clients}</g>
-    <text x="34" y="86" text-anchor="middle">${CUSTOMERS} CLIENTS</text>
+    <g class="clients"></g>
+    <text x="34" y="86" text-anchor="middle"><tspan data-setting="customers">–</tspan> CLIENTS</text>
     <g class="stage stage-unsafe">
-      ${fan(118)}
-      ${routes(fanRoute('118 52'))}
+      <g class="lanes"></g>
       <rect class="box" x="112" y="40" width="96" height="24" rx="4"/>
       <text class="box-label" x="160" y="55" text-anchor="middle">READ → WRITE</text>
       <path class="flow out" d="M208 52 H254" marker-end="url(#race-arrow)"/>
     </g>
     <g class="stage stage-atomic">
-      ${fan(110)}
-      ${routes(fanRoute('110 52 H126'))}
+      <g class="lanes"></g>
       <path class="flow" d="M110 52 H126"/>
       <rect class="tag-box" x="104" y="8" width="112" height="18" rx="3"/>
       <text x="160" y="21" text-anchor="middle">CHECK + UPDATE</text>
@@ -82,7 +52,7 @@ export const raceMarkup = `
     </g>
     <g class="stage stage-queue">
       <path class="flow" d="M62 52 H78" marker-end="url(#race-arrow)"/>
-      ${routes(({ x, y }) => `M${x} ${y} L62 52 H80`)}
+      <g class="lanes"></g>
       <text class="channel-label" x="122" y="38" text-anchor="middle">CHANNEL</text>
       <rect class="box" x="80" y="42" width="84" height="20" rx="4"/>
       ${slots}
@@ -94,7 +64,7 @@ export const raceMarkup = `
     </g>
     <rect class="cover" x="270" y="32" width="30" height="40" rx="2"/>
     <path class="spine" d="M275 32 V72"/>
-    <text class="comic-count" x="287.5" y="56" text-anchor="middle">${COMICS}</text>
+    <text class="comic-count" x="287.5" y="56" text-anchor="middle">–</text>
     <text x="285" y="86" text-anchor="middle">COMICS</text>
     <g class="particles"></g>
   </svg>
@@ -110,15 +80,15 @@ export const raceMarkup = `
     <span class="detail open-only"></span>
   </div>
   <div class="mod-actions open-only">
-    <button type="button" class="race-btn" data-a="race">▷ Race ×${CUSTOMERS}</button>
+    <button type="button" class="race-btn" data-a="race">▷ Race ×${setting('customers')}</button>
     <button type="button" class="round" data-a="reset" aria-label="Reset" title="Reset">↻</button>
     <button type="button" data-a="trace" hidden>Trace in 09 ↗</button>
   </div>
   ${helpPopovers(
     'race',
-    `<p>${CUSTOMERS} customers try to buy the last ${COMICS} copy of a comic at the same moment. Pick a strategy and race them to see which one sells the same copy more than once.</p>`,
+    `<p>${setting('customers')} customers try to buy the last ${setting('comics')} copy of a comic at the same moment. Pick a strategy and race them to see which one sells the same copy more than once.</p>`,
     `
-    <p>Unsafe reads the stock, waits until all ${CUSTOMERS} customers have read it, then writes, so every one of them sees a copy left.</p>
+    <p>Unsafe reads the stock, waits until all ${setting('customers')} customers have read it, then writes, so every one of them sees a copy left.</p>
     <p>Atomic decides in one PostgreSQL statement: UPDATE … WHERE "Stock" &gt; 0.</p>
     <p>Queue writes every request to a channel, then POST /api/race/queue/{id}/process drains it with one consumer.</p>
     <p class="info-foot">Real PostgreSQL rows · every race sells a fresh comic</p>`,
