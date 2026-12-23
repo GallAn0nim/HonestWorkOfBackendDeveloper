@@ -11,6 +11,8 @@ public static class DatabaseRegistration
         var connectionString = configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException("Set ConnectionStrings:HonestWork in user secrets or the ConnectionStrings__HonestWork environment variable.");
 
+        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+
         return services.AddDbContext<HonestWorkDbContext>(options => options.UseNpgsql(connectionString));
     }
 

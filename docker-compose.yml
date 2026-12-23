@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: honestwork
       POSTGRES_USER: honestwork
-      POSTGRES_PASSWORD: honestwork
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -17,25 +17,41 @@ services:
     environment:
       # Development skips the HTTPS redirect (no TLS in this local setup)
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__HonestWork: Host=db;Database=honestwork;Username=honestwork;Password=honestwork
+      ConnectionStrings__HonestWork: Host=db;Database=honestwork;Username=honestwork;Password=${POSTGRES_PASSWORD}
       # nginx reaches the API over a Docker network; without this every visitor shares one rate limit.
       # Docker Desktop hides visitor addresses from nginx, so there they still share it.
       TrustedProxyNetworks__0: 172.16.0.0/12
       TrustedProxyNetworks__1: 192.168.0.0/16
     volumes:
       # keeps cookie encryption keys, so logins survive an API rebuild
-      - api-keys:/root/.aspnet/DataProtection-Keys
+      - sign-in-keys:/home/app/.aspnet/DataProtection-Keys
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # ready is noticed within a second, and later checks stay out of the way of the logs
+      start_period: 60s
+      start_interval: 1s
 
   web:
     build: .
     ports:
-      - "8080:80"
+      - "8080:8080"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
 
 volumes:
   db-data:
-  api-keys:
+  sign-in-keys:

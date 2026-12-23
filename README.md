@@ -56,6 +56,7 @@ hexes.
 ## Try it
 
 ```bash
+cp .env.example .env           # the database password
 docker compose up --build -d   # then open http://localhost:8080
 ```
 
