@@ -1,31 +1,31 @@
-:is(.cache-flow, .race-flow) text {
+.diagram text {
   font-family: inherit;
   font-size: 9px;
   fill: var(--label);
 }
 
-.mod:not([data-open]) :is(.cache-flow, .race-flow) text {
+.mod:not([data-open]) .diagram text {
   display: none;
 }
 
-.mod[data-open] :is(.cache-flow, .race-flow) {
+.mod[data-open] .diagram {
   min-width: 294px;
 }
 
 @container (max-width: 442px) {
-  :is(.cache-flow, .race-flow) text {
+  .diagram text {
     font-size: 10.8px;
   }
 }
 
 @container (max-width: 369px) {
-  :is(.cache-flow, .race-flow) text {
+  .diagram text {
     font-size: 12.2px;
   }
 }
 
 @container (max-width: 327px) {
-  :is(.cache-flow, .race-flow) text {
+  .diagram text {
     font-size: 13.6px;
   }
 }

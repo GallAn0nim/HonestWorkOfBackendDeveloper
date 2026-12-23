@@ -3,6 +3,7 @@ import { createModule, type Run } from '@/shared/playback';
 import { yesNo } from '@/shared/yesNo';
 import { findIn, itemAt } from '@/shared/lookups';
 import { ALGORITHMS, parseInput, replay, validate, type SortStep, type Slot } from './sorting';
+import './sorting.css';
 
 const ITEM_COUNT = 12;
 

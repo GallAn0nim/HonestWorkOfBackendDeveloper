@@ -1,9 +1,9 @@
 import { api } from '@/shared/api';
 import { failureText } from '@/shared/failureText';
 import { findIn } from '@/shared/lookups';
-import { wait } from '@/shared/wait';
 import { createRaceDiagram, type Mode, type RaceState } from './raceDiagram';
 import { COMICS, CUSTOMERS, raceMarkup } from './raceMarkup';
+import { wait } from './wait';
 import './race.css';
 
 type QueuedRace = {

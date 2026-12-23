@@ -27,7 +27,7 @@ const markup = `
   <div class="mod-title"><span class="alg">Observability</span></div>
   <div class="obs-tiles cell-only" aria-hidden="true">${views.map((view) => `<span data-tile="${view.id}">${view.icon}${view.label}</span>`).join('')}</div>
   <div class="bars obs-histogram cell-only" aria-hidden="true">${'<span></span>'.repeat(HISTOGRAM_BARS)}</div>
-  <div class="obs-tabs open-only" role="group" aria-label="View">
+  <div class="obs-tabs tabs open-only" role="group" aria-label="View">
     ${views.map((view) => `<button type="button" data-view="${view.id}" aria-pressed="false">${view.icon}${view.label}</button>`).join('')}
   </div>${logsMarkup}${metricsMarkup}${traceMarkup}
   <div class="mod-status cell-only"><span class="status obs-live" role="status">● LIVE</span><span class="status-short" aria-hidden="true">● LIVE</span></div>

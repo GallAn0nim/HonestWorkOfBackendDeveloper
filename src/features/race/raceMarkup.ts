@@ -53,12 +53,12 @@ export const raceMarkup = `
   </div>
   <div class="mod-title open-only"><span class="alg">Limited Edition Comics</span></div>
   <p class="race-subtitle open-only">${CUSTOMERS} concurrent customers. ${COMICS} copy left. Different strategies.</p>
-  <div class="race-modes open-only" role="group" aria-label="Strategy">
+  <div class="race-modes tabs open-only" role="group" aria-label="Strategy">
     <button type="button" data-mode="unsafe" aria-pressed="true">${icons.unsafe}UNSAFE</button>
     <button type="button" data-mode="atomic" aria-pressed="false">${icons.atomic}ATOMIC</button>
     <button type="button" data-mode="queue" aria-pressed="false">${icons.queue}QUEUE</button>
   </div>
-  <svg class="race-flow" viewBox="-8 0 330 100" role="img" aria-label="${CUSTOMERS} customers race for ${COMICS} limited edition comic">
+  <svg class="race-flow diagram" viewBox="-8 0 330 100" role="img" aria-label="${CUSTOMERS} customers race for ${COMICS} limited edition comic">
     <defs><marker id="race-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 6 3 0 6Z"/></marker></defs>
     <g class="clients">${clients}</g>
     <text x="34" y="86" text-anchor="middle">${CUSTOMERS} CLIENTS</text>

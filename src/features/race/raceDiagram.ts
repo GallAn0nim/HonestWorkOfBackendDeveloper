@@ -1,6 +1,6 @@
 import { findIn, itemAt } from '@/shared/lookups';
-import { wait } from '@/shared/wait';
 import { CHANNEL_SLOTS, COMICS, CUSTOMERS } from './raceMarkup';
+import { wait } from './wait';
 
 export type Mode = 'unsafe' | 'atomic' | 'queue';
 export type RaceState = 'idle' | 'racing' | 'queued' | 'consistent' | 'oversold';

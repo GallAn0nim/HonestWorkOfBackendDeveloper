@@ -199,7 +199,7 @@ export function createMaze() {
   const race = createMazeRace();
   const element = solve.element;
   const tabs = document.createElement('div');
-  tabs.className = 'maze-tabs open-only';
+  tabs.className = 'maze-tabs tabs open-only';
   tabs.setAttribute('role', 'group');
   tabs.setAttribute('aria-label', 'View');
   tabs.innerHTML =

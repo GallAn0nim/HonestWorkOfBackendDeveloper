@@ -39,7 +39,7 @@ const markup = `
     ${helpButtons('cache', 'Adaptive Cache')}
   </div>
   <div class="mod-title"><span class="alg open-only">PostgreSQL → In-Memory</span></div>
-  <svg class="cache-flow" viewBox="-12 0 332 140" role="img" aria-label="Requests flow from a source to PostgreSQL or to the in-memory cache">
+  <svg class="cache-flow diagram" viewBox="-12 0 332 140" role="img" aria-label="Requests flow from a source to PostgreSQL or to the in-memory cache">
     <path class="line line-source" d="${SOURCE_LINE}"/>
     <path class="line line-postgresql" d="${POSTGRESQL_LINE}"/>
     <path class="line line-cache" d="${CACHE_LINE}"/>

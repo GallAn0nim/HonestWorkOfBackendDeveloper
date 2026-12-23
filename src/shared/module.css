@@ -47,23 +47,6 @@
   transition: height 150ms linear;
 }
 
-.bars span.cur {
-  background: var(--blue);
-}
-
-.bars span.cmp {
-  background: var(--warn);
-}
-
-.bars span.removed {
-  height: 6%;
-  background: #ff8a8a;
-}
-
-[data-result='valid'] .bars span {
-  background: var(--success);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .bars span {
     transition: none;
@@ -139,20 +122,6 @@
   width: auto;
   height: 90px;
   gap: 4px;
-}
-
-.marks {
-  display: flex;
-  gap: 4px;
-  margin-top: -10px;
-  font-size: 12px;
-  color: var(--fail);
-}
-
-.marks span {
-  flex: 1;
-  text-align: center;
-  min-height: 1em;
 }
 
 .counters {
