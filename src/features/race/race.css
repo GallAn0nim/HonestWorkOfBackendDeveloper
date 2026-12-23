@@ -1,0 +1,170 @@
+.race-flow {
+  width: calc(var(--hw) * 0.62);
+  overflow: visible;
+}
+
+.race-flow .stage {
+  display: none;
+}
+
+.race-flow[data-mode='unsafe'] .stage-unsafe,
+.race-flow[data-mode='atomic'] .stage-atomic,
+.race-flow[data-mode='queue'] .stage-queue {
+  display: inline;
+}
+
+.race-flow .flow {
+  fill: none;
+  stroke: var(--idle);
+  stroke-width: 1.2;
+  transition: stroke 400ms;
+}
+
+.race-flow marker path {
+  fill: var(--shape);
+}
+
+.race-flow :is(.box, .tag-box, .cover) {
+  fill: var(--hex-surface);
+  stroke: var(--outline);
+  stroke-width: 1.2;
+  transition: stroke 400ms;
+}
+
+.race-flow .icon {
+  fill: none;
+  stroke: var(--shape);
+  stroke-width: 1.1;
+}
+
+.race-flow .box-label {
+  fill: var(--control-text);
+}
+
+.race-flow .spine {
+  stroke: var(--outline);
+  stroke-width: 1.2;
+}
+
+.race-flow .comic-count {
+  font-size: 14px;
+  fill: var(--text);
+}
+
+.race-flow .client {
+  fill: var(--shape);
+  transition: fill 300ms;
+}
+
+.race-flow .client.won {
+  fill: var(--accent);
+}
+
+.race-flow .client.lost {
+  fill: var(--idle);
+}
+
+.race-flow .slot {
+  fill: var(--hex-edge);
+  transition: fill 200ms;
+}
+
+.race-flow .route {
+  fill: none;
+  stroke: none;
+}
+
+.race-flow .slot.filled {
+  fill: var(--shape);
+}
+
+.race-flow .client.sent {
+  fill: transparent;
+  stroke: var(--outline);
+  stroke-width: 1;
+}
+
+.race-flow[data-state='consistent'] :is(.cover, .spine) {
+  stroke: var(--accent);
+}
+
+.race-flow[data-state='consistent'] .slot.filled {
+  fill: var(--idle);
+}
+
+.race-flow[data-state='consistent'] .slot.head {
+  fill: var(--accent);
+}
+
+.race-flow[data-state='oversold'] :is(.cover, .spine) {
+  stroke: var(--fail);
+}
+
+.race-flow[data-state='oversold'] .comic-count {
+  fill: var(--fail);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .race-flow :is(.flow, .box, .cover, .client, .slot) {
+    transition: none;
+  }
+}
+
+[data-mode='phone'] .mod-race:not([data-open]) .race-flow {
+  width: 70px;
+}
+
+.mod-race[data-open] .race-flow {
+  width: 100%;
+}
+
+.mod-race .counters {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.race-subtitle {
+  margin: -6px 0 0;
+  font-size: 12px;
+  color: var(--label);
+}
+
+.race-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.race-modes [aria-pressed='true'][data-mode='unsafe'] {
+  color: var(--fail);
+  border-color: var(--fail);
+  background: rgba(255, 156, 156, 0.08);
+}
+
+.race-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.race-chip {
+  font-size: 12px;
+  color: var(--label);
+  white-space: nowrap;
+}
+
+.race-chip:not(:empty) {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.mod-race .race-btn {
+  min-width: 160px;
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.mod-race .race-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -13,7 +13,7 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "types": ["vite/client"],
-    "paths": { "/src/*": ["./src/*"] }
+    "paths": { "@/*": ["./src/*"], "/src/*": ["./src/*"] }
   },
   "include": ["src", "e2e"]
 }
