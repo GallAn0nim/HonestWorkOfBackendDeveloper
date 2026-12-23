@@ -4,6 +4,7 @@ import { findIn } from '@/shared/lookups';
 import { wait } from '@/shared/wait';
 import { createRaceDiagram, type Mode, type RaceState } from './raceDiagram';
 import { COMICS, CUSTOMERS, raceMarkup } from './raceMarkup';
+import './race.css';
 
 type QueuedRace = {
   runId: string;

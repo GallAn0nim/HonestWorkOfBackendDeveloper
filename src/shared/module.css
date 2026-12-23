@@ -1,0 +1,237 @@
+.mod {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+
+.mod:not([data-open]) .open-only,
+.mod[data-open] .cell-only {
+  display: none;
+}
+
+.rm-only {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rm-only {
+    display: inline-block;
+  }
+}
+
+.mod-head {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--heading);
+}
+
+.alg {
+  font-size: 13px;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  width: 112px;
+  height: 44px;
+  border-bottom: 1px solid var(--guide);
+}
+
+.bars span {
+  flex: 1;
+  background: var(--shape);
+  border-radius: 1px 1px 0 0;
+  transition: height 150ms linear;
+}
+
+.bars span.cur {
+  background: var(--blue);
+}
+
+.bars span.cmp {
+  background: var(--warn);
+}
+
+.bars span.removed {
+  height: 6%;
+  background: #ff8a8a;
+}
+
+[data-result='valid'] .bars span {
+  background: var(--success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bars span {
+    transition: none;
+  }
+}
+
+.status {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--accent);
+}
+
+.mod:not([data-open]) .status {
+  max-width: calc(var(--hw) * 0.7);
+  text-align: center;
+}
+
+[data-result='failed'] .status {
+  color: var(--fail);
+}
+
+[data-mode='phone'] .mod:not([data-open]) :is(.mod-head, .mod-title) {
+  display: none;
+}
+
+[data-mode='phone'] .mod:not([data-open]) .bars {
+  width: 64px;
+  height: 30px;
+  gap: 2px;
+}
+
+.mod[data-open] {
+  --open-width: 450px;
+  --open-share: 68%;
+  width: min(var(--open-width), var(--open-share));
+  max-height: max(96% - var(--open-share) / 2, 96% - var(--open-width) * 520 / 900);
+  align-items: stretch;
+  gap: 10px;
+  overflow: auto;
+  container-type: inline-size;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--divider) transparent;
+}
+
+.mod[data-open] > * {
+  flex: none;
+}
+
+.mod[data-open] .mod-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-soft);
+}
+
+.mod[data-open] .mod-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.mod[data-open] .alg {
+  font-size: 20px;
+}
+
+.big {
+  font-size: 12px;
+  color: var(--label);
+}
+
+.mod[data-open] .bars {
+  width: auto;
+  height: 90px;
+  gap: 4px;
+}
+
+.marks {
+  display: flex;
+  gap: 4px;
+  margin-top: -10px;
+  font-size: 12px;
+  color: var(--fail);
+}
+
+.marks span {
+  flex: 1;
+  text-align: center;
+  min-height: 1em;
+}
+
+.counters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.counters div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.counters span {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--label);
+}
+
+.counters b {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.mod-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--divider);
+  padding-top: 12px;
+}
+
+.mod[data-open] .status {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.detail {
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.mod-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mod-actions button {
+  background: transparent;
+}
+
+@media (max-width: 1079px) {
+  .mod[data-open] {
+    width: calc(100% - 32px);
+    max-height: calc(100% - 88px);
+  }
+}
+
+.status-short {
+  display: none;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+[data-result='failed'] .status-short {
+  color: var(--fail);
+}
+
+[data-mode='phone'] .mod:not([data-open]) .status-short {
+  display: inline;
+}
+
+[data-mode='phone'] .mod:not([data-open]) .status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

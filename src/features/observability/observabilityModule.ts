@@ -6,6 +6,7 @@ import { createLogsPanel, logsMarkup } from './logsPanel';
 import { createMetricsPanel, metricsMarkup, type MetricsSnapshot } from './metricsPanel';
 import { icons, MAX_ROWS, POLL_MS } from './observability';
 import { createTracePanel, traceMarkup } from './tracePanel';
+import './observability.css';
 
 const METRICS_URL = '/api/observability/metrics';
 const HISTOGRAM_BARS = 24;

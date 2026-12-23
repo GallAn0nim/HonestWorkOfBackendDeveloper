@@ -1,0 +1,173 @@
+.lock {
+  color: var(--shape);
+}
+
+.auth {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--label);
+}
+
+.auth input {
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  color: var(--text);
+  background: var(--control-surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.auth input:hover {
+  border-color: var(--line-hover);
+}
+
+.secret {
+  display: flex;
+  gap: 8px;
+}
+
+.secret input {
+  flex: 1;
+  min-width: 0;
+}
+
+.auth button[type='submit'] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.auth .link {
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth .link:hover {
+  color: var(--text-strong);
+}
+
+.nudge {
+  animation: nudge var(--nudge-ms) ease-in-out infinite;
+}
+
+.recover-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+@keyframes nudge {
+  50% {
+    color: var(--accent);
+    text-shadow: 0 0 8px var(--glow-soft);
+  }
+}
+
+.mod-login[data-open] {
+  gap: 14px;
+}
+
+.reveal {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reveal .slash {
+  display: none;
+}
+
+.reveal[aria-pressed='true'] .slash {
+  display: inline;
+}
+
+.suggested {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--label);
+}
+
+.suggested:not(:has(button)) {
+  display: none;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.signed-label {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--accent);
+}
+
+.signed-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(var(--hw) * 0.6);
+  text-align: center;
+}
+
+.cell-username {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.mod-login:not([data-open])[data-result='valid'] .mod-status {
+  display: none;
+}
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.profile dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.profile dt {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--label);
+}
+
+.profile dd {
+  margin: 0 0 8px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}

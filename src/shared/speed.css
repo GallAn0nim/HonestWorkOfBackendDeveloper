@@ -1,0 +1,19 @@
+.speed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.speed-value {
+  min-width: 5ch;
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speed {
+    display: none;
+  }
+}

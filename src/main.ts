@@ -1,4 +1,10 @@
-import './style.css';
+import '@/page/base.css';
+import '@/page/page.css';
+import '@/shared/module.css';
+import '@/shared/help.css';
+import '@/shared/speed.css';
+import '@/shared/tabs.css';
+import '@/shared/diagram.css';
 import { createCacheModule } from '@/features/cache/cacheModule';
 import { createLoginModule } from '@/features/login/loginModule';
 import { createMaze } from '@/features/maze/mazeModule';

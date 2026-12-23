@@ -1,0 +1,36 @@
+:is(.cache-flow, .race-flow) text {
+  font-family: inherit;
+  font-size: 9px;
+  fill: var(--label);
+}
+
+.mod:not([data-open]) :is(.cache-flow, .race-flow) text {
+  display: none;
+}
+
+.mod[data-open] :is(.cache-flow, .race-flow) {
+  min-width: 294px;
+}
+
+@container (max-width: 442px) {
+  :is(.cache-flow, .race-flow) text {
+    font-size: 10.8px;
+  }
+}
+
+@container (max-width: 369px) {
+  :is(.cache-flow, .race-flow) text {
+    font-size: 12.2px;
+  }
+}
+
+@container (max-width: 327px) {
+  :is(.cache-flow, .race-flow) text {
+    font-size: 13.6px;
+  }
+}
+
+.particle {
+  fill: var(--accent);
+  filter: drop-shadow(0 0 3px var(--glow));
+}

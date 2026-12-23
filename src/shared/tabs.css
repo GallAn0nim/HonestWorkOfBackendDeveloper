@@ -1,0 +1,27 @@
+:is(.race-modes, .obs-tabs, .maze-tabs) button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 0;
+  letter-spacing: 1px;
+}
+
+:is(.race-modes, .obs-tabs, .maze-tabs) button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+:is(.race-modes, .obs-tabs, .maze-tabs) button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+:is(.race-modes, .obs-tabs, .maze-tabs) button + button {
+  margin-left: -1px;
+}
+
+:is(.race-modes, .obs-tabs, .maze-tabs) [aria-pressed='true'] {
+  position: relative;
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}

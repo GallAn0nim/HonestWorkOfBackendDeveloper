@@ -1,0 +1,35 @@
+@import './base.css';
+
+.legal-page {
+  overflow: visible;
+}
+
+.legal {
+  position: static;
+  box-sizing: border-box;
+  max-width: 72ch;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.legal h1 {
+  margin: 24px 0 4px;
+}
+
+.legal h2 {
+  margin: 32px 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.legal-updated {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.legal li + li {
+  margin-top: 8px;
+}

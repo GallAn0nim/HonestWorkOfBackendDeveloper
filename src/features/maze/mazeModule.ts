@@ -16,6 +16,7 @@ import {
   type Maze,
   type MazeStep,
 } from './maze';
+import './maze.css';
 
 const SEED_LIMIT = 2 ** 31;
 

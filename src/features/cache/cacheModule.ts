@@ -2,6 +2,7 @@ import { api } from '@/shared/api';
 import { failureText } from '@/shared/failureText';
 import { helpButtons, helpPopovers } from '@/shared/help';
 import { findIn } from '@/shared/lookups';
+import './cache.css';
 
 const API_TIMEOUT_MS = 7000;
 const AUTO_SEND_MS = 1000;
