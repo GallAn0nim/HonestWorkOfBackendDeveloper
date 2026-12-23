@@ -99,7 +99,7 @@ public class SortingTests
     public void Cycle_sort_writes_each_value_at_most_once()
     {
         var input = new[] { 50, 20, 90, 20, 10, 70, 30 };
-        Assert.True(Run("cycle", input).Steps.Count(step => step.Type == "write") <= input.Length);
+        Assert.True(Run("cycle", input).Steps.Count(step => step.Type == SortStepType.Write) <= input.Length);
     }
 
     [Fact]

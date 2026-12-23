@@ -84,7 +84,7 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
 
         for (var index = 1; index <= 5; index++)
         {
-            stream.Write("INFO", "Sorting", $"entry {index}", null, null);
+            stream.Write(LogSeverity.Info, "Sorting", $"entry {index}", null, null);
         }
 
         var first = PageOf(stream, null, 2).Select(entry => entry.Id);
@@ -113,7 +113,7 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
         logger.LogError(new InvalidOperationException("Password=hunter2"), "Race {RaceMode} failed", "atomic");
 
         var entry = Assert.Single(PageOf(stream, null, 10));
-        Assert.Equal("ERROR", entry.Level);
+        Assert.Equal(LogSeverity.Error, entry.Level);
         Assert.Equal("Race", entry.Module);
         Assert.Equal("Race atomic failed (InvalidOperationException)", entry.Message);
     }
@@ -145,7 +145,7 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
         {
             var detail = await client.GetFromJsonAsync<TraceDetail>($"/api/observability/traces/{queued.RunId}");
 
-            return detail!.Spans.Count(span => span.Source == "API" && span.DurationMs is not null) == 2 ? detail : null;
+            return detail!.Spans.Count(span => span.Source == SpanSource.Api && span.DurationMs is not null) == 2 ? detail : null;
         });
 
         var enqueueRequest = trace.Spans.Single(span => span.Name.EndsWith("api/race/queue"));
@@ -174,6 +174,20 @@ public class ObservabilityTests(SignedInFactory factory) : IClassFixture<SignedI
         Assert.Equal(20, trace.Logs.Count(entry => entry.Message.StartsWith("Customer ") && workers.Any(worker => worker.SpanId == entry.SpanId)));
         var runs = await client.GetFromJsonAsync<List<TraceRun>>("/api/observability/traces");
         Assert.Contains(runs!, run => run is { Requests: 20, Finished: 20 } && run.RunId == queued.RunId);
+    }
+
+    [Fact]
+    public async Task Names_severities_and_span_sources_in_the_page_format()
+    {
+        var queued = await (await client.PostAsync("/api/race/queue", null)).Content.ReadFromJsonAsync<QueuedRace>();
+        await client.PostAsync($"/api/race/queue/{queued!.RunId}/process", null);
+        await client.PostAsync($"/api/race/queue/{queued.RunId}/process", null);
+
+        var trace = await client.GetStringAsync($"/api/observability/traces/{queued.RunId}");
+        var history = await client.GetStringAsync("/api/observability/logs/history");
+
+        Assert.All(["API", "QUEUE", "WORKER", "DB"], source => Assert.Contains($"\"source\":\"{source}\"", trace));
+        Assert.All(["INFO", "WARN"], level => Assert.Contains($"\"level\":\"{level}\"", history));
     }
 
     [Fact]

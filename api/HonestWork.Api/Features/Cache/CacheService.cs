@@ -65,9 +65,9 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
             queried |= !metrics.CacheActive;
 
             var latency = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            var cacheStatus = metrics.CacheActive ? (queried ? "miss" : "hit") : "disabled";
+            var cacheStatus = metrics.CacheActive ? (queried ? CacheStatus.Miss : CacheStatus.Hit) : CacheStatus.Disabled;
 
-            var source = queried ? "postgresql" : "cache";
+            var source = queried ? ReportSource.PostgreSql : ReportSource.Cache;
             logger.ReportServed(sessionId, source, cacheStatus, latency);
 
             return new CacheResponse(source, cacheStatus, latency, metrics, rows);

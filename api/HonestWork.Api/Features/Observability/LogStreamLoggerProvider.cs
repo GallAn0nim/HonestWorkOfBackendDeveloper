@@ -21,13 +21,13 @@ public sealed class LogStreamLoggerProvider(LogStream stream) : ILoggerProvider
         return features >= 0 && features + 1 < parts.Length ? parts[features + 1] : "API";
     }
 
-    private static string LevelOf(LogLevel level)
+    private static LogSeverity SeverityOf(LogLevel level)
     {
         return level switch
         {
-            LogLevel.Warning => "WARN",
-            LogLevel.Error or LogLevel.Critical => "ERROR",
-            _ => "INFO",
+            LogLevel.Warning => LogSeverity.Warning,
+            LogLevel.Error or LogLevel.Critical => LogSeverity.Error,
+            _ => LogSeverity.Info,
         };
     }
 
@@ -50,11 +50,10 @@ public sealed class LogStreamLoggerProvider(LogStream stream) : ILoggerProvider
                 return;
             }
 
-            var message = formatter(state, null);
+            var text = formatter(state, null);
+            var message = exception is null ? text : $"{text} ({exception.GetType().Name})";
             var activity = Activity.Current;
-
-            stream.Write(LevelOf(logLevel), module, exception is null ? message : $"{message} ({exception.GetType().Name})",
-                activity?.TraceId.ToHexString(), activity?.SpanId.ToHexString());
+            stream.Write(SeverityOf(logLevel), module, message, activity?.TraceId.ToHexString(), activity?.SpanId.ToHexString());
         }
     }
 }

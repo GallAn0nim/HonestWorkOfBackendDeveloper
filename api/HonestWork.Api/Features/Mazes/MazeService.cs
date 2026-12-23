@@ -35,7 +35,7 @@ public class MazeService(IOptions<MazeOptions> options, ILogger<MazeService> log
         }
 
         var steps = solve(MazeGenerator.GenerateWithSteps(settings, request.Seed).Maze, settings).ToList();
-        logger.Solved(request.Algorithm, request.Seed.Value, steps.Count(step => step.Type == MazeStep.VisitType), steps.Count(step => step.Type == MazeStep.PathType));
+        logger.Solved(request.Algorithm, request.Seed.Value, StepsOf(MazeStepType.Visit, steps), StepsOf(MazeStepType.Path, steps));
 
         return new MazeResponse(request.Algorithm, steps);
     }
@@ -66,11 +66,16 @@ public class MazeService(IOptions<MazeOptions> options, ILogger<MazeService> log
 
     private static int Visits(MazeRacer racer)
     {
-        return racer.Steps.Count(step => step.Type == MazeStep.VisitType);
+        return StepsOf(MazeStepType.Visit, racer.Steps);
+    }
+
+    private static int StepsOf(MazeStepType type, List<MazeStep> steps)
+    {
+        return steps.Count(step => step.Type == type);
     }
 
     private static bool ReachesExit(MazeRacer racer, Maze maze)
     {
-        return racer.Steps is [.., var last] && last.Type == MazeStep.PathType && last.Index == maze.Exit;
+        return racer.Steps is [.., var last] && last.Type == MazeStepType.Path && last.Index == maze.Exit;
     }
 }

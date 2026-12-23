@@ -149,7 +149,7 @@ public class MazeGeneratorTests
         var maze = generation.Maze;
         var steps = generation.Steps;
         var reached = new HashSet<int> { steps[0].Cell };
-        Assert.Equal(Enumerable.Repeat("carve", 899).Concat(Enumerable.Repeat("open", 841 * 15 / 100)).Concat(["door", "door"]), steps.Select(step => step.Type));
+        Assert.Equal(Enumerable.Repeat(GenerationStepType.Carve, 899).Concat(Enumerable.Repeat(GenerationStepType.Open, 841 * 15 / 100)).Concat([GenerationStepType.Door, GenerationStepType.Door]), steps.Select(step => step.Type));
         Assert.All(steps.Take(899), step => Assert.True(reached.Contains(step.Cell) && reached.Add(maze.Neighbour(step.Cell, step.Side))));
         Assert.Equal([maze.Entrance, maze.Exit], steps.TakeLast(2).Select(step => step.Cell));
     }

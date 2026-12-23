@@ -14,7 +14,7 @@ public class LogStream(IOptions<ObservabilityOptions> options)
     private readonly Lock gate = new();
     private long lastId;
 
-    public void Write(string level, string module, string message, string? traceId, string? spanId)
+    public void Write(LogSeverity level, string module, string message, string? traceId, string? spanId)
     {
         lock (gate)
         {
