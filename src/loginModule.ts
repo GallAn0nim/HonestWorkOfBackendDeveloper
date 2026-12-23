@@ -1,4 +1,5 @@
 import { api, ApiError, failureText, helpButtons, helpPopovers } from './engine';
+import { findIn, present } from './lookups';
 
 const API_TIMEOUT_MS = 2000;
 const NUDGE_FROM_FAILURE = 3;
@@ -64,29 +65,34 @@ const markup = `
     <p class="info-foot">Real users in PostgreSQL · real cookie session</p>`,
   )}`;
 
-interface SignedInUser {
+type SignedInUser = {
   username: string;
-}
+};
 
-export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) => {
+type Recovery = {
+  message: string;
+  suggestions?: string[];
+};
+
+export function createLoginModule(onSessionChange: (signedIn: boolean) => void) {
   const element = document.createElement('section');
   element.className = 'mod mod-login';
   element.setAttribute('aria-label', 'Login');
   element.innerHTML = markup;
 
-  const loginForm = element.querySelector<HTMLFormElement>('.login-form')!;
-  const recoverForm = element.querySelector<HTMLFormElement>('.recover-form')!;
+  const loginForm = findIn<HTMLFormElement>(element, '.login-form');
+  const recoverForm = findIn<HTMLFormElement>(element, '.recover-form');
   const password = loginForm.elements.namedItem('password') as HTMLInputElement;
-  const reveal = element.querySelector<HTMLButtonElement>('.reveal')!;
-  const profile = element.querySelector<HTMLElement>('.profile')!;
-  const signedInCell = element.querySelector<HTMLElement>('.signed-in')!;
-  const lock = element.querySelector('.lock')!;
-  const suggestions = element.querySelector<HTMLElement>('.suggestions')!;
-  const status = element.querySelector<HTMLElement>('.status')!;
-  const forgot = element.querySelector<HTMLElement>('.forgot')!;
-  const recoverNote = element.querySelector<HTMLElement>('.recover-note')!;
-  const about = element.querySelector<HTMLElement>('#login-about')!;
-  const forgotHint = about.querySelector('.forgot-hint')!;
+  const reveal = findIn<HTMLButtonElement>(element, '.reveal');
+  const profile = findIn<HTMLElement>(element, '.profile');
+  const signedInCell = findIn<HTMLElement>(element, '.signed-in');
+  const lock = findIn(element, '.lock');
+  const suggestions = findIn<HTMLElement>(element, '.suggestions');
+  const status = findIn<HTMLElement>(element, '.status');
+  const forgot = findIn<HTMLElement>(element, '.forgot');
+  const recoverNote = findIn<HTMLElement>(element, '.recover-note');
+  const about = findIn<HTMLElement>(element, '#login-about');
+  const forgotHint = findIn(about, '.forgot-hint');
   let failures = 0;
 
   function showView(view: string) {
@@ -157,12 +163,12 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
     reveal.setAttribute('aria-pressed', String(visible));
   }
 
-  async function post(form: HTMLFormElement, path: string, onRejected = () => {}) {
+  async function post<T>(form: HTMLFormElement, path: string, onRejected = () => {}) {
     setStatus('SENDING…', '');
     suggestions.replaceChildren();
 
     try {
-      return await api(path, AbortSignal.timeout(API_TIMEOUT_MS), Object.fromEntries(new FormData(form)));
+      return await api<T>(path, AbortSignal.timeout(API_TIMEOUT_MS), Object.fromEntries(new FormData(form)));
     } catch (error) {
       setStatus(failureText(error), 'failed');
 
@@ -175,15 +181,15 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
   }
 
   function showProfile(user: SignedInUser) {
-    element.querySelector('.profile-username')!.textContent = user.username;
-    element.querySelector('.cell-username')!.textContent = user.username;
+    findIn(element, '.profile-username').textContent = user.username;
+    findIn(element, '.cell-username').textContent = user.username;
     showView('profile');
     onSessionChange(true);
   }
 
   async function signOut() {
     try {
-      await api('/api/auth/logout', AbortSignal.timeout(API_TIMEOUT_MS), {});
+      await api<void>('/api/auth/logout', AbortSignal.timeout(API_TIMEOUT_MS), {});
     } catch {
       setStatus('✕ SIGN OUT FAILED', 'failed');
       return;
@@ -195,7 +201,7 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
 
   async function restoreSession() {
     try {
-      showProfile(await api('/api/auth/me', AbortSignal.timeout(API_TIMEOUT_MS)));
+      showProfile(await api<SignedInUser>('/api/auth/me', AbortSignal.timeout(API_TIMEOUT_MS)));
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 401)) {
         setStatus(failureText(error), 'failed');
@@ -219,7 +225,7 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
-    const response = await post(loginForm, '/api/auth/login', countFailure);
+    const response = await post<SignedInUser>(loginForm, '/api/auth/login', countFailure);
 
     if (!response) {
       return;
@@ -230,7 +236,7 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
   });
   recoverForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const response = await post(recoverForm, '/api/auth/recover');
+    const response = await post<Recovery>(recoverForm, '/api/auth/recover');
 
     if (!response) {
       return;
@@ -239,10 +245,10 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
     setStatus(response.message, response.suggestions ? '' : 'valid');
     suggestions.replaceChildren(...(response.suggestions ?? []).map(suggestButton));
   });
-  element.querySelector('.sign-out')!.addEventListener('click', signOut);
+  findIn(element, '.sign-out').addEventListener('click', signOut);
   reveal.addEventListener('click', () => setPasswordVisible(password.type === 'password'));
   element.querySelectorAll<HTMLElement>('[data-view]').forEach((button) => {
-    button.addEventListener('click', () => showView(button.dataset.view!));
+    button.addEventListener('click', () => showView(present(button.dataset.view, 'data-view')));
   });
 
   restoreSession();
@@ -260,4 +266,4 @@ export const createLoginModule = (onSessionChange: (signedIn: boolean) => void) 
       showView(profile.hidden ? 'login' : 'profile');
     },
   };
-};
+}

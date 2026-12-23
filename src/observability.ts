@@ -1,6 +1,8 @@
+import { findIn } from './lookups';
+
 type Level = 'INFO' | 'WARN' | 'ERROR';
 
-export interface LogEntry {
+export type LogEntry = {
   id: number;
   timestamp: string;
   level: Level;
@@ -8,7 +10,7 @@ export interface LogEntry {
   message: string;
   traceId?: string;
   spanId?: string;
-}
+};
 
 export const POLL_MS = 2000;
 export const MAX_ROWS = 500;
@@ -26,21 +28,38 @@ export const icons = {
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
 };
 
-export const formatCount = (value: number) => value.toLocaleString('en-US');
-export const formatMs = (value?: number) =>
-  value === undefined ? '–' : `${value < 10 ? value.toFixed(1) : Math.round(value)} ms`;
-export const formatPercent = (value?: number) => (value === undefined ? '–' : `${value.toFixed(1)} %`);
-export const formatClock = (date: Date) => date.toTimeString().slice(0, 8);
-export const formatTimestamp = (date: Date) =>
-  `${formatClock(date)}.${String(date.getMilliseconds()).padStart(3, '0')}`;
-export const formatSpanMs = (value?: number) =>
-  value !== undefined && value < 1 ? `${value.toFixed(2)} ms` : formatMs(value);
+export function formatCount(value: number) {
+  return value.toLocaleString('en-US');
+}
+
+export function formatMs(value?: number) {
+  return value === undefined ? '–' : `${value < 10 ? value.toFixed(1) : Math.round(value)} ms`;
+}
+
+export function formatPercent(value?: number) {
+  return value === undefined ? '–' : `${value.toFixed(1)} %`;
+}
+
+export function formatClock(date: Date) {
+  return date.toTimeString().slice(0, 8);
+}
+
+export function formatTimestamp(date: Date) {
+  return `${formatClock(date)}.${String(date.getMilliseconds()).padStart(3, '0')}`;
+}
+
+export function formatSpanMs(value?: number) {
+  return value !== undefined && value < 1 ? `${value.toFixed(2)} ms` : formatMs(value);
+}
 
 export function panelTools(element: HTMLElement) {
-  const find = <T extends Element = Element>(selector: string) => element.querySelector<T>(selector)!;
-  const put = (key: string, text: string) => {
+  function find<T extends Element = Element>(selector: string) {
+    return findIn<T>(element, selector);
+  }
+
+  function put(key: string, text: string) {
     find(`[data-k="${key}"]`).textContent = text;
-  };
+  }
 
   return { find, put };
 }

@@ -70,12 +70,12 @@ describe('generation', () => {
     { type: 'door', cell: 2, side: 8 },
   ];
 
-  const build = (played: GenerationStep[]) => {
+  function build(played: GenerationStep[]) {
     const generation = startGeneration(corner);
     played.forEach(generation.apply);
 
     return generation;
-  };
+  }
 
   it('rebuilds the served maze from a walled grid', () => {
     const generation = build([...replayGeneration(steps, corner)]);

@@ -9,6 +9,7 @@ import {
   SHORT_TRACE_LENGTH,
   type LogEntry,
 } from './observability';
+import { findIn } from './lookups';
 
 const LOGS_URL = '/api/observability/logs';
 const LOG_HISTORY_URL = '/api/observability/logs/history';
@@ -56,7 +57,7 @@ export function logRow(entry: LogEntry, source = entry.module) {
     trace.className = 'trace';
     trace.textContent = ` trace=${entry.traceId.slice(0, SHORT_TRACE_LENGTH)}`;
     trace.title = `traceId ${entry.traceId} · spanId ${entry.spanId}`;
-    row.querySelector('.message')!.append(trace);
+    findIn(row, '.message').append(trace);
   }
 
   return row;
@@ -159,8 +160,9 @@ export function createLogsPanel(element: HTMLElement) {
 
     loadingOlder = true;
     const requested = history;
-    const before = rows.length ? `&before=${rows[0].entry.id}` : '';
-    const entries: LogEntry[] | null = await api(
+    const oldest = rows[0];
+    const before = oldest ? `&before=${oldest.entry.id}` : '';
+    const entries = await api<LogEntry[]>(
       `${LOG_HISTORY_URL}?size=${LOG_PAGE_SIZE}${before}`,
       AbortSignal.timeout(POLL_MS),
     ).catch(() => null);

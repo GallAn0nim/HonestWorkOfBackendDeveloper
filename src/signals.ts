@@ -1,4 +1,5 @@
 import type { Honeycomb, Point } from './honeycomb';
+import { itemAt, present } from './lookups';
 
 export const SIGNAL_MS = 1000;
 const TRAIL_MS = 450;
@@ -9,11 +10,11 @@ const OUTER_CORNER_LINKS = 2;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-export interface SignalRun {
+export type SignalRun = {
   points: Point[];
   links: Set<number>[];
   at(id: number): number;
-}
+};
 
 function sparkTree(points: Point[], links: Set<number>[], starts: number[]) {
   const arrival = new Map<number, number>();
@@ -22,13 +23,14 @@ function sparkTree(points: Point[], links: Set<number>[], starts: number[]) {
   starts.forEach((id) => arrival.set(id, 0));
 
   while (reached.size < arrival.size) {
-    const pending = [...arrival.keys()].filter((id) => !reached.has(id));
-    const current = pending.reduce((earliest, id) => (arrival.get(id)! < arrival.get(earliest)! ? id : earliest));
-    const time = arrival.get(current)!;
+    const pending = [...arrival].filter(([id]) => !reached.has(id));
+    const [current, time] = pending.reduce((earliest, corner) => (corner[1] < earliest[1] ? corner : earliest));
+    const from = itemAt(points, current);
     reached.add(current);
 
-    for (const next of links[current]) {
-      const length = Math.hypot(points[next].x - points[current].x, points[next].y - points[current].y);
+    for (const next of itemAt(links, current)) {
+      const to = itemAt(points, next);
+      const length = Math.hypot(to.x - from.x, to.y - from.y);
       const reach = time + length * (0.4 + Math.random() * 1.2);
 
       if (!reached.has(next) && reach < (arrival.get(next) ?? Infinity)) {
@@ -93,30 +95,31 @@ export function sendSignals(
 ): SignalRun {
   const { arrival, parent } = sparkTree(points, links, starts);
   const scale = SIGNAL_MS / Math.max(...arrival.values());
-  const at = (id: number) => (inward ? SIGNAL_MS - arrival.get(id)! * scale : arrival.get(id)! * scale);
+  function at(id: number) {
+    const time = present(arrival.get(id), 'arrival time') * scale;
+
+    return inward ? SIGNAL_MS - time : time;
+  }
+
   const farthest = Math.max(...points.map((point) => Math.hypot(point.x - centre.x, point.y - centre.y)));
-  const strength = (from: Point, to: Point) =>
-    1 - (FAR_FADE * Math.hypot((from.x + to.x) / 2 - centre.x, (from.y + to.y) / 2 - centre.y)) / farthest;
+  function strength(from: Point, to: Point) {
+    return 1 - (FAR_FADE * Math.hypot((from.x + to.x) / 2 - centre.x, (from.y + to.y) / 2 - centre.y)) / farthest;
+  }
+
   const layer = document.createElementNS(SVG_NS, 'svg');
   layer.classList.add('signals');
   comb.append(layer);
 
-  const sparks = [...parent.keys()].map((id) => {
-    const towardCentre = parent.get(id)!;
+  const sparks = [...parent].map(([id, towardCentre]) => {
     const from = inward ? id : towardCentre;
     const to = inward ? towardCentre : id;
+    const start = itemAt(points, from);
+    const end = itemAt(points, to);
 
-    return drawSpark(
-      layer,
-      points[from],
-      points[to],
-      at(from),
-      Math.abs(at(to) - at(from)),
-      strength(points[from], points[to]),
-    );
+    return drawSpark(layer, start, end, at(from), Math.abs(at(to) - at(from)), strength(start, end));
   });
-  const flashes = links.flatMap((next, id) =>
-    next.size === OUTER_CORNER_LINKS ? [flashCorner(layer, points[id], at(id), strength(points[id], points[id]))] : [],
+  const flashes = points.flatMap((corner, id) =>
+    itemAt(links, id).size === OUTER_CORNER_LINKS ? [flashCorner(layer, corner, at(id), strength(corner, corner))] : [],
   );
 
   Promise.allSettled([...sparks, ...flashes]).then(() => layer.remove());

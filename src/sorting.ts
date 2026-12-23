@@ -1,3 +1,5 @@
+import { itemAt } from './lookups';
+
 export type Slot = number | null;
 export type SortStep =
   | { type: 'compare'; index: number; otherIndex: number }
@@ -37,8 +39,11 @@ export const ALGORITHMS: Algorithm[] = [
 
 export function validate(input: readonly number[], output: readonly Slot[]) {
   const kept = output.filter((value): value is number => value !== null);
-  const ordered = kept.every((value, index) => index === 0 || kept[index - 1] <= value);
-  const sorted = (values: readonly number[]) => [...values].sort((left, right) => left - right).join();
+  const ordered = kept.every((value, index) => index === 0 || itemAt(kept, index - 1) <= value);
+  function sorted(values: readonly number[]) {
+    return [...values].sort((left, right) => left - right).join();
+  }
+
   const preserved = kept.length === input.length && sorted(kept) === sorted(input);
 
   return { ordered, preserved, valid: ordered };
@@ -61,8 +66,9 @@ export function* replay(steps: unknown, items: Slot[]): Generator<SortStep> {
     throw new Error('API steps are not a list');
   }
 
-  const isSlot = (index: unknown): index is number =>
-    Number.isInteger(index) && (index as number) >= 0 && (index as number) < items.length;
+  function isSlot(index: unknown): index is number {
+    return Number.isInteger(index) && (index as number) >= 0 && (index as number) < items.length;
+  }
 
   for (const step of steps as SortStep[]) {
     if (step?.type === 'compare' && isSlot(step.index) && isSlot(step.otherIndex)) {

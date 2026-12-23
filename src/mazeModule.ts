@@ -13,12 +13,15 @@ import {
   type Maze,
   type MazeStep,
 } from './maze';
+import { findIn, itemAt, present } from './lookups';
 
 const SEED_LIMIT = 2 ** 31;
 
+type SolvedMaze = { steps: unknown };
+type GeneratedMaze = { maze: unknown; steps: unknown };
 type BuiltMaze = { maze: Maze; carved: number; loops: number };
 
-export const createMaze = () => {
+export function createMaze() {
   let built: BuiltMaze | null = null;
 
   const solve = createModule<GenerationStep | MazeStep>({
@@ -48,9 +51,9 @@ export const createMaze = () => {
     newRun(element, restart): Run<GenerationStep | MazeStep> {
       const reused = restart ? null : built;
       const seed = reused?.maze.seed ?? Math.floor(Math.random() * SEED_LIMIT);
-      const solver = SOLVERS[Math.floor(Math.random() * SOLVERS.length)];
+      const solver = itemAt(SOLVERS, Math.floor(Math.random() * SOLVERS.length));
       const cells = [...element.querySelectorAll<HTMLElement>('.solve-maze span')];
-      const walls = element.querySelector('.solve-maze path')!;
+      const walls = findIn(element, '.solve-maze path');
       const doors = reused ? [reused.maze.entrance, reused.maze.exit] : [];
       const seen = new Set<number>();
       const onPath = new Set<number>();
@@ -63,7 +66,7 @@ export const createMaze = () => {
       let current = -1;
       walls.setAttribute('d', '');
 
-      const look = (cell: number) => {
+      function look(cell: number) {
         if (cell === doors[0]) {
           return 'entrance';
         }
@@ -85,10 +88,10 @@ export const createMaze = () => {
         }
 
         return '';
-      };
+      }
 
-      const build = (step: GenerationStep) => {
-        generation!.apply(step);
+      function build(step: GenerationStep) {
+        present(generation, 'generation').apply(step);
         current = step.type === 'door' ? -1 : step.cell;
 
         if (step.type === 'carve') {
@@ -102,11 +105,11 @@ export const createMaze = () => {
         if (step.type === 'door') {
           doors.push(step.cell);
         }
-      };
+      }
 
-      const solve = (step: MazeStep) => {
-        if (generation && built?.maze !== maze && generation.check().valid) {
-          built = { maze: maze!, carved, loops };
+      function solve(step: MazeStep) {
+        if (generation && maze && built?.maze !== maze && generation.check().valid) {
+          built = { maze, carved, loops };
         }
 
         current = step.index;
@@ -118,7 +121,7 @@ export const createMaze = () => {
           path.push(step.index);
           onPath.add(step.index);
         }
-      };
+      }
 
       return {
         name: solver.name,
@@ -126,12 +129,12 @@ export const createMaze = () => {
         info: `${solver.name} solves it. ${solver.info}`,
         async remote(signal) {
           if (reused) {
-            const { steps } = await api('/api/maze', signal, { algorithm: solver.key, seed });
+            const { steps } = await api<SolvedMaze>('/api/maze', signal, { algorithm: solver.key, seed });
 
             return replay(steps, reused.maze.cells.length);
           }
 
-          const body = await api(`/api/maze/generation?seed=${seed}`, signal);
+          const body = await api<GeneratedMaze>(`/api/maze/generation?seed=${seed}`, signal);
           const served = fromApi(body.maze);
 
           if (served.width !== SIZE || served.height !== SIZE) {
@@ -140,7 +143,7 @@ export const createMaze = () => {
 
           maze = served;
           generation = startGeneration(served);
-          const { steps } = await api('/api/maze', signal, { algorithm: solver.key, seed: served.seed });
+          const { steps } = await api<SolvedMaze>('/api/maze', signal, { algorithm: solver.key, seed: served.seed });
 
           return (function* () {
             yield* replayGeneration(body.steps, served);
@@ -155,8 +158,8 @@ export const createMaze = () => {
           }
         },
         check() {
-          const mazeBuilt = reused !== null || generation!.check().valid;
-          const route = validate(maze!, path);
+          const mazeBuilt = reused !== null || present(generation, 'generation').check().valid;
+          const route = validate(present(maze, 'maze'), path);
 
           return {
             valid: mazeBuilt && route.valid,
@@ -198,8 +201,8 @@ export const createMaze = () => {
   tabs.setAttribute('aria-label', 'View');
   tabs.innerHTML =
     '<button type="button" data-tab="solve">Solve</button><button type="button" data-tab="race">Race</button>';
-  element.querySelector('.mod-head')!.after(tabs);
-  element.querySelector('.mod-actions')!.after(race.element);
+  findIn(element, '.mod-head').after(tabs);
+  findIn(element, '.mod-actions').after(race.element);
   let active = false;
 
   function showTab(tab: string) {
@@ -214,7 +217,7 @@ export const createMaze = () => {
 
   tabs
     .querySelectorAll<HTMLButtonElement>('[data-tab]')
-    .forEach((button) => button.addEventListener('click', () => showTab(button.dataset.tab!)));
+    .forEach((button) => button.addEventListener('click', () => showTab(present(button.dataset.tab, 'data-tab'))));
   showTab('solve');
 
   return {
@@ -224,4 +227,4 @@ export const createMaze = () => {
       showTab('solve');
     },
   };
-};
+}

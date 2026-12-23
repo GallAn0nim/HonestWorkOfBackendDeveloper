@@ -1,10 +1,11 @@
 import { api, createModule, yesNo, type Run } from './engine';
 import { ALGORITHMS, parseInput, replay, validate, type SortStep, type Slot } from './sorting';
+import { findIn, itemAt } from './lookups';
 
 const ITEM_COUNT = 12;
 
-export const createSortingEngine = () =>
-  createModule<SortStep>({
+export function createSortingEngine() {
+  return createModule<SortStep>({
     id: 'sort',
     label: 'Sorting Engine',
     cell: '03 / SORT',
@@ -20,9 +21,9 @@ export const createSortingEngine = () =>
     ],
     tickMs: 100,
     newRun(element): Run<SortStep> {
-      const algorithm = ALGORITHMS[Math.floor(Math.random() * ALGORITHMS.length)];
-      const bars = [...element.querySelector('.bars')!.children] as HTMLElement[];
-      const marks = [...element.querySelector('.marks')!.children] as HTMLElement[];
+      const algorithm = itemAt(ALGORITHMS, Math.floor(Math.random() * ALGORITHMS.length));
+      const bars = [...findIn(element, '.bars').children] as HTMLElement[];
+      const marks = [...findIn(element, '.marks').children] as HTMLElement[];
       let input: number[] = [];
       let items: Slot[] = [];
       let current = -1;
@@ -35,9 +36,12 @@ export const createSortingEngine = () =>
         big: algorithm.big,
         info: algorithm.info,
         async remote(signal) {
-          input = parseInput((await api(`/api/sort/random?count=${ITEM_COUNT}`, signal)).input, ITEM_COUNT);
+          input = parseInput(
+            (await api<{ input: unknown }>(`/api/sort/random?count=${ITEM_COUNT}`, signal)).input,
+            ITEM_COUNT,
+          );
           items = [...input];
-          const { steps } = await api('/api/sort', signal, { algorithm: algorithm.key, input });
+          const { steps } = await api<{ steps: unknown }>('/api/sort', signal, { algorithm: algorithm.key, input });
 
           return replay(steps, items);
         },
@@ -69,16 +73,17 @@ export const createSortingEngine = () =>
         draw() {
           bars.forEach((bar, index) => {
             const value = items[index];
-            bar.style.height = value == null ? '' : `${value}%`;
+            bar.style.height = value === null || value === undefined ? '' : `${value}%`;
             bar.className = barClass(value, index === current, index === compared);
-            marks[index].textContent = value === null ? '✕' : '';
+            itemAt(marks, index).textContent = value === null ? '✕' : '';
           });
         },
       };
     },
   });
+}
 
-function barClass(value: Slot, isCurrent: boolean, isCompared: boolean) {
+function barClass(value: Slot | undefined, isCurrent: boolean, isCompared: boolean) {
   if (value === null) {
     return 'removed';
   }

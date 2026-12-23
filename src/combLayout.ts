@@ -6,10 +6,10 @@ const PHONE_GUTTER = 16;
 const LENS_RADIUS_PER_HEX_HEIGHT = 0.75;
 const desktop = matchMedia('(min-width: 1080px)');
 
-interface CombLayout {
+type CombLayout = {
   lensRadius: number;
   centres: Point[];
-}
+};
 
 export function layoutComb(
   world: HTMLElement,

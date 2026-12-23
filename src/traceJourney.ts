@@ -3,7 +3,7 @@ import { formatMs } from './observability';
 export type TraceStatus = 'SUCCESS' | 'REJECTED' | 'PROCESSING' | 'QUEUED' | 'FAILED';
 type StageState = 'idle' | 'active' | 'done' | 'failed';
 
-export interface TraceSpan {
+export type TraceSpan = {
   traceId: string;
   spanId: string;
   parentSpanId?: string;
@@ -16,18 +16,18 @@ export interface TraceSpan {
   queueWaitMs?: number;
   outcome?: string;
   failed: boolean;
-}
+};
 
-export interface Journey {
+export type Journey = {
   customer: number;
   request?: TraceSpan;
   enqueue?: TraceSpan;
   processRequest?: TraceSpan;
   worker?: TraceSpan;
   database: TraceSpan[];
-}
+};
 
-export interface Bar {
+export type Bar = {
   label: string;
   source: string;
   depth: number;
@@ -36,7 +36,7 @@ export interface Bar {
   kind: 'span' | 'wait' | 'outcome';
   failed?: boolean;
   tone?: string;
-}
+};
 
 export const ENQUEUE_SPAN = 'queue.enqueue';
 export const WORKER_SPAN = 'worker.process';
@@ -79,15 +79,18 @@ export function statusOf({ worker }: Journey): TraceStatus {
 }
 
 export function barsOf({ customer, request, enqueue, processRequest, worker, database }: Journey): Bar[] {
-  const spanBar = (span: TraceSpan, label: string, depth: number): Bar => ({
-    label,
-    source: span.source,
-    depth,
-    start: epochMs(span.start),
-    durationMs: span.durationMs,
-    kind: 'span',
-    failed: span.failed,
-  });
+  function spanBar(span: TraceSpan, label: string, depth: number): Bar {
+    return {
+      label,
+      source: span.source,
+      depth,
+      start: epochMs(span.start),
+      durationMs: span.durationMs,
+      kind: 'span',
+      failed: span.failed,
+    };
+  }
+
   const bars: Bar[] = [];
 
   if (request) {
@@ -133,10 +136,10 @@ export function barsOf({ customer, request, enqueue, processRequest, worker, dat
   return bars;
 }
 
-interface Stage {
+type Stage = {
   state: StageState;
   caption: string;
-}
+};
 
 const IDLE_STAGE: Stage = { state: 'idle', caption: '–' };
 const FAILED_STAGE: Stage = { state: 'failed', caption: 'error' };

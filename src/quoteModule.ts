@@ -1,13 +1,14 @@
 import { api, failureText, helpButtons, helpPopovers } from './engine';
+import { findIn } from './lookups';
 
 const ROTATE_MS = 8000;
 const API_TIMEOUT_MS = 3000;
 const FADE_MS = 300;
 
-interface Quote {
+type Quote = {
   id: number;
   text: string;
-}
+};
 
 const markup = `
   <div class="mod-head">
@@ -25,15 +26,15 @@ const markup = `
     <p class="info-foot">Real PostgreSQL rows · no hardcoded list on the page</p>`,
   )}`;
 
-export const createQuoteModule = () => {
+export function createQuoteModule() {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const element = document.createElement('section');
   element.className = 'mod mod-quote';
   element.setAttribute('aria-label', '(In)Sanity Check');
   element.innerHTML = markup;
 
-  const quote = element.querySelector<HTMLElement>('.quote')!;
-  const status = element.querySelector('.status')!;
+  const quote = findIn<HTMLElement>(element, '.quote');
+  const status = findIn(element, '.status');
 
   let active = false;
   let hovered = false;
@@ -41,7 +42,9 @@ export const createQuoteModule = () => {
   let request: AbortController | null = null;
   let current: Quote | null = null;
 
-  const isOpen = () => 'open' in element.dataset;
+  function isOpen() {
+    return 'open' in element.dataset;
+  }
 
   function setStatus(text: string, failed = false) {
     status.textContent = text;
@@ -82,7 +85,7 @@ export const createQuoteModule = () => {
 
     try {
       show(
-        await api(
+        await api<Quote>(
           `/api/quotes/random${query}`,
           AbortSignal.any([controller.signal, AbortSignal.timeout(API_TIMEOUT_MS)]),
         ),
@@ -113,7 +116,7 @@ export const createQuoteModule = () => {
       next();
     }
   });
-  element.querySelector('.next-quote')!.addEventListener('click', next);
+  findIn(element, '.next-quote').addEventListener('click', next);
   quote.addEventListener('pointerenter', () => pause(true));
   quote.addEventListener('pointerleave', () => pause(false));
   document.addEventListener('visibilitychange', schedule);
@@ -141,4 +144,4 @@ export const createQuoteModule = () => {
       next();
     },
   };
-};
+}

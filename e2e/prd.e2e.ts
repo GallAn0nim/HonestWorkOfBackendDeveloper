@@ -1,15 +1,46 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const NAME = 'Oskar Gruszczyński';
-const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-const status = (page: Page) => page.locator('.mod-sort .status').textContent();
-const compares = async (page: Page) => Number(await page.locator('.mod-sort [data-k=c]').textContent());
-const inspect = (page: Page) => page.locator('.inspect-btn').click();
-const sortHex = (page: Page) => page.locator('.hex[aria-label="Open Sorting Engine"]');
-const mazeHex = (page: Page) => page.locator('.hex[aria-label="Open Maze"]');
+function sleep(milliseconds: number) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+function status(page: Page) {
+  return page.locator('.mod-sort .status').textContent();
+}
+
+async function compares(page: Page) {
+  return Number(await page.locator('.mod-sort [data-k=c]').textContent());
+}
+
+function inspect(page: Page) {
+  return page.locator('.inspect-btn').click();
+}
+
+function sortHex(page: Page) {
+  return page.locator('.hex[aria-label="Open Sorting Engine"]');
+}
+
+function mazeHex(page: Page) {
+  return page.locator('.hex[aria-label="Open Maze"]');
+}
+
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+
+  if (!box) {
+    throw new Error(`Not visible: ${locator}`);
+  }
+
+  return box;
+}
+
+async function textOf(locator: Locator) {
+  return (await locator.textContent()) ?? '';
+}
 
 async function hexCentre(page: Page) {
-  const box = (await sortHex(page).boundingBox())!;
+  const box = await boxOf(sortHex(page));
 
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
@@ -130,21 +161,19 @@ test.describe('touch', () => {
     const finger = { x: 195, y: 600 };
     await page.evaluate(({ x, y }) => {
       const touch = (type: string, offsetY: number) =>
-        document
-          .elementFromPoint(x, y + offsetY)!
-          .dispatchEvent(
-            new PointerEvent(type, {
-              pointerType: 'touch',
-              clientX: x,
-              clientY: y + offsetY,
-              buttons: 1,
-              bubbles: true,
-            }),
-          );
+        document.elementFromPoint(x, y + offsetY)?.dispatchEvent(
+          new PointerEvent(type, {
+            pointerType: 'touch',
+            clientX: x,
+            clientY: y + offsetY,
+            buttons: 1,
+            bubbles: true,
+          }),
+        );
       touch('pointerdown', 0);
       touch('pointermove', 20);
     }, finger);
-    const ring = (await page.locator('.lens-ring').boundingBox())!;
+    const ring = await boxOf(page.locator('.lens-ring'));
     expect(ring.x + ring.width / 2).toBeCloseTo(finger.x, 0);
     expect(ring.y + ring.height / 2).toBeCloseTo(finger.y + 20 - 80, 0);
     await page.locator('.inspect-btn').tap();
@@ -155,7 +184,7 @@ test.describe('touch', () => {
     await page.goto('/');
 
     for (const link of await page.locator('nav a').all()) {
-      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
     }
   });
 });
@@ -182,14 +211,14 @@ test('6. Leaving the module pauses it; returning resumes the same run', async ({
   const centre = await hexCentre(page);
   await page.mouse.move(centre.x, centre.y);
   await page.waitForTimeout(600);
-  const algorithm = await page.locator('.mod-sort .alg').textContent();
+  const algorithm = await textOf(page.locator('.mod-sort .alg'));
   await page.mouse.move(20, 20);
   await expect(page.locator('.mod-sort .status')).toHaveText('PAUSED');
   const paused = await compares(page);
   await page.waitForTimeout(600);
   expect(await compares(page)).toBe(paused);
   await page.mouse.move(centre.x, centre.y);
-  await expect(page.locator('.mod-sort .alg')).toHaveText(algorithm!);
+  await expect(page.locator('.mod-sort .alg')).toHaveText(algorithm);
   await expect(page.locator('.mod-sort .status')).toHaveText('● RUNNING');
   await expect.poll(() => compares(page)).toBeGreaterThan(paused);
 });
@@ -238,7 +267,7 @@ test.describe('7/11. results and reduced motion', () => {
     for (let i = 0; i < 5; i++) {
       await finishRun(page, 'Purge Sort');
 
-      if ((await page.locator('.mod-sort .detail').textContent())!.endsWith('PRESERVED: NO')) {
+      if ((await textOf(page.locator('.mod-sort .detail'))).endsWith('PRESERVED: NO')) {
         break;
       }
 
@@ -285,10 +314,10 @@ async function textProblems(page: Page) {
 
     const scaleOf = (element: Element) => {
       if (element instanceof SVGGraphicsElement) {
-        return element.getScreenCTM()!.a;
+        return element.getScreenCTM()?.a ?? 1;
       }
 
-      const block = element.closest<HTMLElement>('.mod, body')!;
+      const block = element.closest<HTMLElement>('.mod, body') ?? document.body;
 
       return block.getBoundingClientRect().width / block.offsetWidth;
     };
@@ -297,9 +326,10 @@ async function textProblems(page: Page) {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const element = node.parentElement!;
+      const element = node.parentElement;
+      const content = node.textContent?.trim();
 
-      if (!node.textContent!.trim() || !element.checkVisibility({ visibilityProperty: true })) {
+      if (!element || !content || !element.checkVisibility({ visibilityProperty: true })) {
         continue;
       }
 
@@ -314,7 +344,7 @@ async function textProblems(page: Page) {
       const ratio = (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
 
       if (size < MIN_FONT_SIZE || ratio < MIN_CONTRAST) {
-        problems.push(`"${node.textContent!.trim().slice(0, 30)}" ${size}px ${ratio.toFixed(2)}:1`);
+        problems.push(`"${content.slice(0, 30)}" ${size}px ${ratio.toFixed(2)}:1`);
       }
     }
 
@@ -346,7 +376,7 @@ test.describe('10. 375 px', () => {
     }
 
     for (const hex of await page.locator('.comb .hex:not([hidden])').all()) {
-      const box = (await hex.boundingBox())!;
+      const box = await boxOf(hex);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(375);
     }
@@ -471,7 +501,7 @@ test('15. Opening Sorting shows the enlarged hex; Esc or ✕ closes it and focus
   await page.goto('/');
   await inspect(page);
   await sortHex(page).click();
-  const big = (await page.locator('dialog .hex.big').boundingBox())!;
+  const big = await boxOf(page.locator('dialog .hex.big'));
   expect(Math.round(big.width)).toBe(710);
   expect(Math.round(big.height)).toBe(820);
   await expect(page.locator('dialog .mod .counters')).toBeVisible();
@@ -615,8 +645,14 @@ test.describe('.NET API', () => {
 
 test.describe('Maze', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
-  const maze = (page: Page) => page.locator('.mod-maze');
-  const counter = async (page: Page, key: string) => Number(await maze(page).locator(`[data-k=${key}]`).textContent());
+  function maze(page: Page) {
+    return page.locator('.mod-maze');
+  }
+
+  async function counter(page: Page, key: string) {
+    return Number(await maze(page).locator(`[data-k=${key}]`).textContent());
+  }
+
   const walkers = ['Trémaux', 'Drunk Mouse', 'Wall Hugger'];
   const mayGiveUp = ['Drunk Mouse', 'Wall Hugger'];
 
@@ -630,7 +666,7 @@ test.describe('Maze', () => {
       await page.getByRole('button', { name: 'Finish run' }).click();
       await expect(maze(page).locator('.status')).toHaveText(/^(✓ PATH FOUND|✕ FAILED)$/);
       await expect(maze(page).locator('.info-src')).toHaveText('Ran on the .NET API.');
-      const algorithm = (await maze(page).locator('.alg').textContent())!;
+      const algorithm = await textOf(maze(page).locator('.alg'));
       expect(await counter(page, 'p')).toBeGreaterThan(0);
 
       if ((await maze(page).locator('.status').textContent()) === '✕ FAILED') {
@@ -680,7 +716,7 @@ test.describe('Maze', () => {
     });
     page.on('request', (request) => {
       if (request.method() === 'POST' && request.url().endsWith('/api/maze')) {
-        posted = JSON.parse(request.postData()!).seed;
+        posted = request.postDataJSON().seed;
       }
     });
     await page.goto('/');
@@ -701,11 +737,11 @@ test.describe('Maze', () => {
       const url = new URL(request.url());
 
       if (url.pathname === '/api/maze/generation') {
-        generated.push(url.searchParams.get('seed')!);
+        generated.push(url.searchParams.get('seed') ?? '');
       }
 
       if (request.method() === 'POST' && url.pathname === '/api/maze') {
-        solved.push(JSON.parse(request.postData()!).seed);
+        solved.push(request.postDataJSON().seed);
       }
     });
     await page.goto('/');
@@ -798,7 +834,7 @@ test.describe('Maze', () => {
   test('maze text is readable (>= 12 px, >= 4.5:1) in the cell and open views', async ({ page }) => {
     await page.goto('/');
     await inspect(page);
-    const box = (await mazeHex(page).boundingBox())!;
+    const box = await boxOf(mazeHex(page));
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await expect(mazeHex(page)).toHaveClass(/active/);
     expect(await textProblems(page)).toEqual([]);
@@ -852,10 +888,15 @@ async function closeHex(page: Page) {
 
 async function layoutProblems(page: Page) {
   return page.locator('dialog.open-hex').evaluate((dialog) => {
-    const hexagon = dialog.querySelector('.hex.big')!;
+    const hexagon = dialog.querySelector('.hex.big');
+    const module = dialog.querySelector('.mod');
+
+    if (!hexagon || !module) {
+      throw new Error('No hex is open');
+    }
+
     const outline = hexagon.getBoundingClientRect();
     const shoulder = matchMedia('(min-width: 1080px)').matches ? outline.height / 4 : 40;
-    const module = dialog.querySelector('.mod')!;
     const box = module.getBoundingClientRect();
     const problems: string[] = [];
 

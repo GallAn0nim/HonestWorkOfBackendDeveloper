@@ -3,6 +3,7 @@ import { createLogsPanel, logsMarkup } from './logsPanel';
 import { createMetricsPanel, metricsMarkup, type MetricsSnapshot } from './metricsPanel';
 import { icons, MAX_ROWS, POLL_MS } from './observability';
 import { createTracePanel, traceMarkup } from './tracePanel';
+import { findIn, itemAt, present } from './lookups';
 
 const METRICS_URL = '/api/observability/metrics';
 const HISTOGRAM_BARS = 24;
@@ -37,16 +38,16 @@ const markup = `
     <p class="info-foot">Real requests from every hex · no Prometheus, no Grafana</p>`,
   )}`;
 
-export const createObservabilityModule = () => {
+export function createObservabilityModule() {
   const element = document.createElement('section');
   element.className = 'mod mod-obs';
   element.setAttribute('aria-label', 'Observability');
   element.innerHTML = markup;
 
-  const status = element.querySelector('.status')!;
-  const statusShort = element.querySelector('.status-short')!;
+  const status = findIn(element, '.status');
+  const statusShort = findIn(element, '.status-short');
   const bars = [...element.querySelectorAll<HTMLElement>('.obs-histogram span')];
-  let view = views[0].id;
+  let view = itemAt(views, 0).id;
   let timer = 0;
 
   const logs = createLogsPanel(element);
@@ -63,7 +64,9 @@ export const createObservabilityModule = () => {
     },
   });
 
-  const isOpen = () => 'open' in element.dataset;
+  function isOpen() {
+    return 'open' in element.dataset;
+  }
 
   function setStatus(failure = '') {
     status.textContent = failure || '● LIVE';
@@ -111,7 +114,7 @@ export const createObservabilityModule = () => {
     const seconds = isOpen() ? metrics.range() : CELL_RANGE_SECONDS;
 
     try {
-      const snapshot: MetricsSnapshot = await api(`${METRICS_URL}?seconds=${seconds}`, AbortSignal.timeout(POLL_MS));
+      const snapshot = await api<MetricsSnapshot>(`${METRICS_URL}?seconds=${seconds}`, AbortSignal.timeout(POLL_MS));
       setStatus();
 
       if (isOpen()) {
@@ -132,7 +135,7 @@ export const createObservabilityModule = () => {
 
   element
     .querySelectorAll<HTMLButtonElement>('[data-view]')
-    .forEach((button) => button.addEventListener('click', () => selectView(button.dataset.view!)));
+    .forEach((button) => button.addEventListener('click', () => selectView(present(button.dataset.view, 'data-view'))));
 
   selectView(view);
   drawHistogram([]);
@@ -162,4 +165,4 @@ export const createObservabilityModule = () => {
       refresh();
     },
   };
-};
+}

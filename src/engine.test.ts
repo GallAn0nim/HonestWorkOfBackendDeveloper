@@ -30,6 +30,7 @@ describe('advance (playback step)', () => {
   });
 
   it('lets an algorithm error reach the caller', () => {
+    // oxlint-disable-next-line require-yield
     const broken = (function* () {
       throw new Error('boom');
     })();

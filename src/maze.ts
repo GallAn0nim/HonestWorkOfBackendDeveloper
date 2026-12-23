@@ -1,3 +1,5 @@
+import { itemAt, present } from './lookups';
+
 export type Maze = { width: number; height: number; cells: number[]; entrance: number; exit: number; seed: number };
 export type MazeStep = { type: 'visit'; index: number } | { type: 'path'; index: number };
 export type GenerationStep = { type: 'carve' | 'open' | 'door'; cell: number; side: number };
@@ -14,9 +16,14 @@ const OPPOSITE: Record<number, number> = { [NORTH]: SOUTH, [EAST]: WEST, [SOUTH]
 
 export function fromApi(body: unknown): Maze {
   const maze = body as Maze;
-  const isCount = (value: unknown) => Number.isInteger(value) && (value as number) > 0;
-  const isCell = (value: unknown) =>
-    Number.isInteger(value) && (value as number) >= 0 && (value as number) < maze.cells.length;
+  function isCount(value: unknown) {
+    return Number.isInteger(value) && (value as number) > 0;
+  }
+
+  function isCell(value: unknown) {
+    return Number.isInteger(value) && (value as number) >= 0 && (value as number) < maze.cells.length;
+  }
+
   const wellFormed =
     isCount(maze?.width) &&
     isCount(maze.height) &&
@@ -133,10 +140,11 @@ export function validate(maze: Maze, path: readonly number[]) {
   const connected =
     path.length > 0 &&
     inside &&
-    path.every(
-      (cell, position) =>
-        position === 0 || (maze.cells[path[position - 1]] & wallBetween(maze, path[position - 1], cell)) === 0,
-    );
+    path.every((cell, position) => {
+      const previous = path[position - 1];
+
+      return previous === undefined || (itemAt(maze.cells, previous) & wallBetween(maze, previous, cell)) === 0;
+    });
 
   return { reaches, connected, valid: reaches && connected };
 }
@@ -158,7 +166,8 @@ export function* replay(steps: unknown, cells: number): Generator<MazeStep> {
 }
 
 function neighbour(maze: Maze, cell: number, side: number) {
-  const next = cell + { [NORTH]: -maze.width, [EAST]: 1, [SOUTH]: maze.width, [WEST]: -1 }[side]!;
+  const offsets: Record<number, number> = { [NORTH]: -maze.width, [EAST]: 1, [SOUTH]: maze.width, [WEST]: -1 };
+  const next = cell + present(offsets[side], 'side');
 
   return next >= 0 && next < maze.cells.length && wallBetween(maze, cell, next) === side ? next : OUTSIDE;
 }
@@ -171,13 +180,13 @@ export function startGeneration(maze: Maze) {
     walls,
     apply(step: GenerationStep) {
       const next = neighbour(maze, step.cell, step.side);
-      walls[step.cell] &= ~step.side;
+      walls[step.cell] = itemAt(walls, step.cell) & ~step.side;
 
       if (next === OUTSIDE) {
         return;
       }
 
-      walls[next] &= ~OPPOSITE[step.side];
+      walls[next] = itemAt(walls, next) & ~present(OPPOSITE[step.side], 'opposite side');
 
       if (reached.size === 0) {
         reached.add(step.cell);
