@@ -80,7 +80,14 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
         }
     }
 
-    public async Task Reset(Guid sessionId)
+    public async Task<CacheMetrics> Reset(Guid sessionId)
+    {
+        await RemoveSession(sessionId);
+
+        return CacheMetrics.Empty;
+    }
+
+    private async Task RemoveSession(Guid sessionId)
     {
         sessions.TryRemove(sessionId, out _);
         await cache.RemoveAsync(KeyOf(sessionId));
@@ -98,7 +105,7 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
 
         foreach (var sessionId in idle)
         {
-            await Reset(sessionId);
+            await RemoveSession(sessionId);
         }
 
         if (idle.Count > 0)

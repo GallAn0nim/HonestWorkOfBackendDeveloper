@@ -8,6 +8,7 @@ public sealed class RequestMetrics : IDisposable
 {
     private const string HostingMeter = "Microsoft.AspNetCore.Hosting";
     private const string DurationInstrument = "http.server.request.duration";
+    private const string ApiRoutes = "api/";
     private const string OwnRoutes = "api/observability";
     private static readonly int[] Ranges = [60, 300, 900];
 
@@ -159,11 +160,18 @@ public sealed class RequestMetrics : IDisposable
 
     private IEnumerable<EndpointKey> KnownEndpoints()
     {
-        return endpoints.Endpoints
-            .OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.RoutePattern.RawText is { } route && route.StartsWith("api/") && !route.StartsWith(OwnRoutes))
-            .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
-                .Select(method => new EndpointKey(method, endpoint.RoutePattern.RawText!)));
+        foreach (var endpoint in endpoints.Endpoints.OfType<RouteEndpoint>())
+        {
+            if (endpoint.RoutePattern.RawText is not { } route || !route.StartsWith(ApiRoutes) || route.StartsWith(OwnRoutes))
+            {
+                continue;
+            }
+
+            foreach (var method in endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
+            {
+                yield return new EndpointKey(method, route);
+            }
+        }
     }
 
     private static double? Average(List<Sample> calls)

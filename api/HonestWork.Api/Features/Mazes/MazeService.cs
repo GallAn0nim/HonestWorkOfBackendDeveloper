@@ -47,13 +47,15 @@ public class MazeService(IOptions<MazeOptions> options, ILogger<MazeService> log
             return new ValidationError("algorithms", $"Send at least {MinRacers} different algorithms.");
         }
 
-        if (request.Algorithms.Any(algorithm => algorithm is null || !MazeSolvers.Solvers.ContainsKey(algorithm)))
+        var algorithms = request.Algorithms.OfType<string>().Where(MazeSolvers.Solvers.ContainsKey).ToList();
+
+        if (algorithms.Count != request.Algorithms.Length)
         {
             return new ValidationError("algorithms", $"Use only: {string.Join(", ", MazeSolvers.Solvers.Keys)}.");
         }
 
         var maze = MazeGenerator.Generate(settings, request.Seed);
-        var racers = request.Algorithms.Select(algorithm => new MazeRacer(algorithm!, MazeSolvers.Solvers[algorithm!](maze, settings).ToList())).ToList();
+        var racers = algorithms.Select(algorithm => new MazeRacer(algorithm, MazeSolvers.Solvers[algorithm](maze, settings).ToList())).ToList();
         var finishers = racers.Where(racer => ReachesExit(racer, maze)).ToList();
         var fewestVisits = finishers.Select(Visits).DefaultIfEmpty().Min();
         var winners = finishers.Where(racer => Visits(racer) == fewestVisits).Select(racer => racer.Algorithm).ToList();

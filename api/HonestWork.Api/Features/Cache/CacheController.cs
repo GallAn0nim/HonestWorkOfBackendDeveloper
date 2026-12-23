@@ -25,8 +25,6 @@ public class CacheController(CacheService service) : ControllerBase
     [HttpPost("reset")]
     public async Task<ActionResult<CacheMetrics>> Reset(Guid sessionId)
     {
-        await service.Reset(sessionId);
-
-        return Ok(CacheMetrics.Empty);
+        return Ok(await service.Reset(sessionId));
     }
 }
