@@ -10,6 +10,7 @@ import {
   SHORT_TRACE_LENGTH,
   type LogEntry,
 } from './observability';
+import './logs.css';
 
 const LOGS_URL = '/api/observability/logs';
 const LOG_HISTORY_URL = '/api/observability/logs/history';

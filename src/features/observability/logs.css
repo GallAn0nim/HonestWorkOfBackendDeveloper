@@ -1,0 +1,15 @@
+.obs-stream {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--label);
+  white-space: nowrap;
+}
+
+.obs-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--accent-dim);
+  border-radius: 999px;
+  color: var(--accent);
+}

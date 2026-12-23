@@ -277,18 +277,20 @@ export function createRaceModule(onTrace: (runId: string) => void) {
     setActive(isActive: boolean) {
       active = isActive;
 
-      if (active && !isOpen() && !loop) {
+      const shouldLoop = active && !isOpen();
+
+      if (shouldLoop && !loop) {
         loop = ++loops;
         loopRaces(loop);
       }
 
-      if (active && isOpen()) {
-        prepare();
-      }
-
-      if (!active && loop) {
+      if (!shouldLoop && loop) {
         loop = 0;
         clear();
+      }
+
+      if (active && isOpen()) {
+        prepare();
       }
 
       if (!active && !settings) {

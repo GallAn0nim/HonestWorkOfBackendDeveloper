@@ -23,6 +23,7 @@ import {
   type TraceSpan,
   type TraceStatus,
 } from './traceJourney';
+import './trace.css';
 
 type TraceRun = {
   runId: string;
