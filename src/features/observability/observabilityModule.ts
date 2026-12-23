@@ -2,11 +2,11 @@ import { api } from '@/shared/api';
 import { failureText } from '@/shared/failureText';
 import { helpButtons, helpPopovers } from '@/shared/help';
 import { findIn, itemAt, present } from '@/shared/lookups';
+import './observability.css';
 import { createLogsPanel, logsMarkup } from './logsPanel';
 import { createMetricsPanel, metricsMarkup, type MetricsSnapshot } from './metricsPanel';
 import { icons, POLL_MS } from './observability';
 import { createTracePanel, traceMarkup } from './tracePanel';
-import './observability.css';
 
 const METRICS_URL = '/api/observability/metrics';
 const HISTOGRAM_BARS = 24;
