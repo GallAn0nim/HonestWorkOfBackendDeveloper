@@ -1,5 +1,6 @@
 using HonestWork.Api.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace HonestWork.Api.Tests;
@@ -12,6 +13,12 @@ public static class TestDatabase
     private static readonly Lazy<Task<string>> Connection = new(Start);
 
     public static Task<string> ConnectionString => Connection.Value;
+
+    // For a test that needs an empty database or locks its tables. The application creates it when it starts.
+    public static async Task<string> NameEmptyDatabase()
+    {
+        return new NpgsqlConnectionStringBuilder(await ConnectionString) { Database = $"test_{Guid.NewGuid():N}" }.ConnectionString;
+    }
 
     private static async Task<string> Start()
     {

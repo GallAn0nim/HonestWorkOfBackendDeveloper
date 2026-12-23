@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace HonestWork.Api.Tests;
 
@@ -138,8 +137,8 @@ public class ProductionTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Production_migrates_an_empty_database_before_it_answers()
     {
-        var emptyDatabase = new NpgsqlConnectionStringBuilder(await TestDatabase.ConnectionString) { Database = $"empty_{Guid.NewGuid():N}" };
-        var production = Production().WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:HonestWork", emptyDatabase.ConnectionString));
+        var emptyDatabase = await TestDatabase.NameEmptyDatabase();
+        var production = Production().WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:HonestWork", emptyDatabase));
         var client = production.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 
         var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("Test", "test"));
