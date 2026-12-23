@@ -186,7 +186,7 @@ test.describe('Maze', () => {
 
     await expect(mazeHex(page)).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Maze' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Maze', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(mazeHex(page)).toBeFocused();
   });

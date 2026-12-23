@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   closeHex,
   hexButton,
+  hexDialog,
   inspect,
   MODULE_NAMES,
   openByKeyboard,
-  openHex,
   signIn,
   statusOf,
   textProblems,
@@ -14,7 +14,7 @@ import {
 test.beforeEach(signIn);
 
 async function layoutProblems(page: Page) {
-  return openHex(page).evaluate((dialog) => {
+  return hexDialog(page).evaluate((dialog) => {
     const hexagon = dialog.querySelector('.hex.big');
     const module = dialog.querySelector('.mod');
 
@@ -75,8 +75,8 @@ for (const size of [
         await page.waitForTimeout(400);
         expect(await textProblems(page)).toEqual([]);
         await page.keyboard.press('Enter');
-        await expect(openHex(page)).toBeVisible();
-        const tabs = await openHex(page)
+        await expect(hexDialog(page)).toBeVisible();
+        const tabs = await hexDialog(page)
           .getByRole('group', { name: /^(View|Strategy)$/ })
           .getByRole('button')
           .all();
@@ -99,12 +99,12 @@ test('Enter and Space open the help of every hex', async ({ page }) => {
     await openByKeyboard(page, name);
 
     for (const key of ['Enter', 'Space']) {
-      await openHex(page)
+      await hexDialog(page)
         .getByRole('button', { name: /^About / })
         .focus();
       await page.keyboard.press(key);
       await expect(page.locator('dialog .info:popover-open')).toHaveCount(1);
-      await openHex(page).getByRole('button', { name: 'Close info' }).click();
+      await hexDialog(page).getByRole('button', { name: 'Close info' }).click();
       await expect(page.locator('dialog .info:popover-open')).toHaveCount(0);
     }
 
@@ -126,8 +126,8 @@ test('A rate limit is named as a rate limit in every hex behind the login', asyn
       await page.getByRole('button', { name: 'Race ×20' }).click();
     }
 
-    await expect(statusOf(openHex(page))).toHaveText('✕ TOO MANY REQUESTS: WAIT A MINUTE');
-    await expect(statusOf(openHex(page))).toBeVisible();
+    await expect(statusOf(hexDialog(page))).toHaveText('✕ TOO MANY REQUESTS: WAIT A MINUTE');
+    await expect(statusOf(hexDialog(page))).toBeVisible();
     await closeHex(page);
   }
 });
@@ -150,7 +150,7 @@ test.describe('Settings from the API', () => {
       failing = false;
       await closeHex(page);
       await openByKeyboard(page, name);
-      await expect(statusOf(openHex(page))).toHaveText(/READY|POSTGRESQL DIRECT/);
+      await expect(statusOf(hexDialog(page))).toHaveText(/READY|POSTGRESQL DIRECT/);
       await expect(page.locator('dialog [data-setting]').first()).toHaveText(/^\d+$/);
       await closeHex(page);
     }

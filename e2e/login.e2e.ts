@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hexButton, inspect, openByKeyboard, openHex, signIn, statusOf } from './helpers';
+import { hexButton, hexDialog, inspect, openByKeyboard, signIn, statusOf } from './helpers';
 
 test.beforeEach(signIn);
 
@@ -15,7 +15,7 @@ test('Without a session only the Login hex can be opened; signing in unlocks the
   await expect(hexButton(page, 'Login')).toBeVisible();
   expect((await page.request.get('/api/sort/algorithms')).status()).toBe(401);
   await hexButton(page, 'Login').click();
-  const dialog = openHex(page);
+  const dialog = hexDialog(page);
   await dialog.getByRole('textbox', { name: 'Username' }).fill('Test');
   await dialog.getByLabel(/^Password/).fill('test');
   await dialog.getByRole('button', { name: 'Sign in' }).click();
@@ -33,7 +33,7 @@ test('Picking a suggested username fills the Remind password field and stays the
   await inspect(page);
   await hexButton(page, 'Login').click();
   await page.getByRole('button', { name: 'Forgot username or password?' }).click();
-  const dialog = openHex(page);
+  const dialog = hexDialog(page);
   await dialog.getByRole('textbox', { name: 'Username' }).fill('adam');
   await dialog.getByRole('button', { name: 'Remind password' }).click();
   await dialog.getByRole('button', { name: 'Admin', exact: true }).click();
@@ -47,7 +47,7 @@ test('Repeated failed sign-ins escalate the forgot hint and then switch to recov
   await page.goto('/');
   await inspect(page);
   await hexButton(page, 'Login').click();
-  const dialog = openHex(page);
+  const dialog = hexDialog(page);
   const forgot = dialog.getByRole('button', { name: 'Forgot username or password?' });
   const about = page.locator('#login-about');
 
@@ -92,7 +92,7 @@ test('An unreachable API does not count as a failed sign-in', async ({ page }) =
   await page.goto('/');
   await inspect(page);
   await openByKeyboard(page, 'Login');
-  const dialog = openHex(page);
+  const dialog = hexDialog(page);
   await dialog.getByRole('textbox', { name: 'Username' }).fill('Test');
   await dialog.getByLabel(/^Password/).fill('test');
 
@@ -103,6 +103,6 @@ test('An unreachable API does not count as a failed sign-in', async ({ page }) =
     await expect(statusOf(dialog)).toHaveText('✕ API UNREACHABLE');
   }
 
-  await expect(dialog.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Forgot username or password?' })).not.toHaveClass(/nudge/);
 });

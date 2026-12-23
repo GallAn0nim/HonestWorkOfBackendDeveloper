@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boxOf, inspect, inspectButton, openHex, signIn, sortHex, textProblems } from './helpers';
+import { boxOf, hexDialog, inspect, inspectButton, signIn, sortHex, textProblems } from './helpers';
 
 test.beforeEach(signIn);
 
@@ -83,15 +83,15 @@ test.describe('3. Inspection on and off', () => {
 
     await expect(sortHex(page)).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(openHex(page)).toBeVisible();
+    await expect(hexDialog(page)).toBeVisible();
     await page.getByRole('button', { name: /^About / }).click();
     await expect(page.locator('#sort-about')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#sort-about')).toBeHidden();
     await expect(page.getByRole('button', { name: /^About / })).toBeFocused();
-    await expect(openHex(page)).toBeVisible();
+    await expect(hexDialog(page)).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(openHex(page)).toBeHidden();
+    await expect(hexDialog(page)).toBeHidden();
     await expect(sortHex(page)).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(inspectButton(page)).toHaveAttribute('aria-pressed', 'false');
@@ -221,11 +221,11 @@ test('15. Opening Sorting shows the enlarged hex; Esc or ✕ closes it and focus
   expect(Math.round(big.height)).toBe(820);
   await expect(page.locator('dialog .mod .counters')).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(openHex(page)).toBeHidden();
+  await expect(hexDialog(page)).toBeHidden();
   await expect(sortHex(page)).toBeFocused();
   await sortHex(page).click();
   await page.keyboard.press('Escape');
-  await expect(openHex(page)).toBeHidden();
+  await expect(hexDialog(page)).toBeHidden();
   await expect(sortHex(page)).toBeFocused();
   await expect(sortHex(page).locator('.mod')).toHaveCount(1);
 });

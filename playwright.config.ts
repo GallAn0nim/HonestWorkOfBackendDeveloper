@@ -15,6 +15,7 @@ export default defineConfig({
         RateLimiting__General__PermitLimit: '10000',
         RateLimiting__Auth__PermitLimit: '1000',
         RateLimiting__Heavy__PermitLimit: '1000',
+        Race__MaxConcurrentRaces: '20',
       },
     },
   ],

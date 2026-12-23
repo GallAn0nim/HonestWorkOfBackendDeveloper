@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 export async function signIn({ page }: { page: Page }) {
-  await page.request.post('/api/auth/login', { data: { username: 'Test', password: 'test' } });
+  const response = await page.request.post('/api/auth/login', { data: { username: 'Test', password: 'test' } });
+  await expect(response).toBeOK();
 }
 
 export function sleep(milliseconds: number) {
@@ -22,15 +23,11 @@ export function inspectButton(page: Page) {
   return page.getByRole('button', { name: 'Inspect hidden layer' });
 }
 
-export function lightBulb(page: Page) {
-  return page.getByRole('button', { name: 'Light bulb' });
-}
-
 export function hexButton(page: Page, name: string) {
   return page.getByRole('button', { name: `Open ${name}`, exact: true });
 }
 
-export function openHex(page: Page) {
+export function hexDialog(page: Page) {
   return page.getByRole('dialog');
 }
 
@@ -58,11 +55,11 @@ export function mazeHex(page: Page) {
 export async function openByKeyboard(page: Page, name: string) {
   await hexButton(page, name).focus();
   await page.keyboard.press('Enter');
-  await expect(openHex(page)).toBeVisible();
+  await expect(hexDialog(page)).toBeVisible();
 }
 
 export async function closeHex(page: Page) {
-  await openHex(page).getByRole('button', { name: 'Close', exact: true }).click();
+  await hexDialog(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.locator('dialog .mod')).toHaveCount(0);
 }
 

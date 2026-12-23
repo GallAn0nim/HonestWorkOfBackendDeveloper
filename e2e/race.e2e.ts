@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { inspect, openByKeyboard, openHex, signIn, statusOf } from './helpers';
+import { hexDialog, inspect, openByKeyboard, signIn, statusOf } from './helpers';
 
 test.beforeEach(signIn);
 
@@ -15,7 +15,7 @@ test.describe('Settings from the API', () => {
     await page.goto('/');
     await inspect(page);
     await openByKeyboard(page, 'Limited Edition Comics');
-    const dialog = openHex(page);
+    const dialog = hexDialog(page);
     await expect(
       dialog.getByText('12 concurrent customers. 1 copy left. Different strategies.', { exact: true }),
     ).toBeVisible();

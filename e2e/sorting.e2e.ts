@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { boxOf, inspect, moduleOf, openHex, signIn, sleep, sortHex, statusOf, textOf } from './helpers';
+import { boxOf, hexDialog, inspect, moduleOf, signIn, sleep, sortHex, statusOf, textOf } from './helpers';
 
 test.beforeEach(signIn);
 
@@ -209,11 +209,12 @@ test.describe('.NET API', () => {
     await expect(sortStatus(page)).toHaveText(FINISHED);
 
     function snapshot() {
-      return Promise.all(
-        ['.status', '.detail', '[data-k=c]', '[data-k=w]', '[data-k=n]'].map((selector) =>
+      return Promise.all([
+        status(page),
+        ...['.detail', '[data-k=c]', '[data-k=w]', '[data-k=n]'].map((selector) =>
           sorting(page).locator(selector).textContent(),
         ),
-      );
+      ]);
     }
 
     const before = await snapshot();
@@ -267,7 +268,7 @@ test('Speed buttons change the playback speed between 0.25x and 8x', async ({ pa
   await page.goto('/');
   await inspect(page);
   await sortHex(page).click();
-  const speed = openHex(page).getByRole('group', { name: 'Animation speed' });
+  const speed = hexDialog(page).getByRole('group', { name: 'Animation speed' });
   await expect(speed.getByRole('status')).toHaveText('1×');
 
   for (let i = 0; i < 3; i++) {

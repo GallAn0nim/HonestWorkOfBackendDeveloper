@@ -1,14 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   closeHex,
   hexButton,
+  hexDialog,
   inspect,
   inspectButton,
-  lightBulb,
   mazeHex,
   moduleOf,
   openByKeyboard,
-  openHex,
   signIn,
   sleep,
   sortHex,
@@ -16,6 +15,10 @@ import {
 } from './helpers';
 
 test.beforeEach(signIn);
+
+function lightBulb(page: Page) {
+  return page.getByRole('button', { name: 'Light bulb' });
+}
 
 test.describe('Light bulb', () => {
   test('stays hidden until Ctrl+Alt+Shift+O', async ({ page }) => {
@@ -55,13 +58,13 @@ test.describe('Light bulb', () => {
     await page.keyboard.press('Control+Alt+Shift+KeyO');
     await lightBulb(page).click();
     await sortHex(page).click();
-    await expect(openHex(page)).toBeVisible();
+    await expect(hexDialog(page)).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(openHex(page)).toBeHidden();
+    await expect(hexDialog(page)).toBeHidden();
     await expect(lightBulb(page)).toHaveAttribute('aria-pressed', 'true');
     await mazeHex(page).focus();
     await page.keyboard.press('Enter');
-    await expect(openHex(page)).toBeVisible();
+    await expect(hexDialog(page)).toBeVisible();
   });
 
   test('with the light on the race hex races again after its settings failed once', async ({ page }) => {
@@ -73,7 +76,7 @@ test.describe('Light bulb', () => {
     await expect(moduleOf(page, 'Limited Edition Comics')).toHaveAttribute('data-result', 'failed');
     failing = false;
     await openByKeyboard(page, 'Limited Edition Comics');
-    await expect(statusOf(openHex(page))).toHaveText('READY');
+    await expect(statusOf(hexDialog(page))).toHaveText('READY');
     await closeHex(page);
     await expect(moduleOf(page, 'Limited Edition Comics').getByRole('img')).toHaveAttribute('data-state', 'oversold');
   });
@@ -91,16 +94,16 @@ test.describe('Light bulb', () => {
     await lightBulb(page).click();
     await expect.poll(() => races).toBeGreaterThan(0);
     await openByKeyboard(page, 'Limited Edition Comics');
-    await expect(statusOf(openHex(page))).toHaveText('READY');
+    await expect(statusOf(hexDialog(page))).toHaveText('READY');
     races = 0;
     await sleep(longerThanOneLoop);
     expect(races).toBe(0);
 
     await page.getByRole('button', { name: 'ATOMIC' }).click();
     await page.getByRole('button', { name: 'Race ×20' }).click();
-    await expect(statusOf(openHex(page))).toHaveText('CONSISTENT');
+    await expect(statusOf(hexDialog(page))).toHaveText('CONSISTENT');
     await sleep(longerThanOneLoop);
-    await expect(statusOf(openHex(page))).toHaveText('CONSISTENT');
+    await expect(statusOf(hexDialog(page))).toHaveText('CONSISTENT');
     expect(races).toBe(1);
 
     await closeHex(page);
