@@ -11,6 +11,12 @@ namespace HonestWork.Api.Features.Race;
 [Route("api/race")]
 public class RaceController(RaceService races, RaceQueueService queues) : ControllerBase
 {
+    [HttpGet("settings")]
+    public ActionResult<RaceSettings> Settings()
+    {
+        return Ok(races.GetSettings());
+    }
+
     [HttpPost("unsafe")]
     public async Task<ActionResult<RaceResult>> Unsafe(CancellationToken cancellationToken)
     {

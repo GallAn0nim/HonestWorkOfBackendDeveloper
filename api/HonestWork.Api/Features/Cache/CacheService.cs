@@ -19,6 +19,11 @@ public class CacheService(IOptions<CacheOptions> options, IServiceScopeFactory s
         Flags = HybridCacheEntryFlags.DisableDistributedCache,
     };
 
+    public CacheSettings GetSettings()
+    {
+        return new CacheSettings(settings.ActivateAtRps, settings.EntrySeconds, settings.MaxConcurrentQueries, settings.SessionIdleSeconds);
+    }
+
     public async Task<Result<CacheResponse>> Query(Guid sessionId, CancellationToken cancellationToken)
     {
         await RemoveIdleSessions();

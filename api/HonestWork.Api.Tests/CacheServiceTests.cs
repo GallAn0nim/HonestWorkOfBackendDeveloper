@@ -11,6 +11,20 @@ namespace HonestWork.Api.Tests;
 public class CacheServiceTests(SignedInFactory factory) : IClassFixture<SignedInFactory>
 {
     [Fact]
+    public async Task Settings_tell_the_configured_limits()
+    {
+        var client = factory.WithWebHostBuilder(builder => builder
+            .UseSetting("Cache:ActivateAtRps", "6")
+            .UseSetting("Cache:EntrySeconds", "45")
+            .UseSetting("Cache:MaxConcurrentQueries", "3")
+            .UseSetting("Cache:SessionIdleSeconds", "90")).CreateClient();
+
+        var settings = await client.GetFromJsonAsync<CacheSettings>("/api/cache/settings");
+
+        Assert.Equal(new CacheSettings(ActivateAtRps: 6, EntrySeconds: 45, MaxConcurrentQueries: 3, SessionIdleSeconds: 90), settings);
+    }
+
+    [Fact]
     public async Task Slow_traffic_always_reads_the_database()
     {
         var client = factory.CreateClient();

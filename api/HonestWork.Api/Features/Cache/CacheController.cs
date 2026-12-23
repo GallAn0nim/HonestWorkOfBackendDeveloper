@@ -6,10 +6,16 @@ namespace HonestWork.Api.Features.Cache;
 
 [ApiController]
 [Authorize]
-[Route("api/cache/{sessionId:guid}")]
+[Route("api/cache")]
 public class CacheController(CacheService service) : ControllerBase
 {
-    [HttpPost("requests")]
+    [HttpGet("settings")]
+    public ActionResult<CacheSettings> Settings()
+    {
+        return Ok(service.GetSettings());
+    }
+
+    [HttpPost("{sessionId:guid}/requests")]
     public async Task<ActionResult<CacheResponse>> Query(Guid sessionId, CancellationToken cancellationToken)
     {
         var result = await service.Query(sessionId, cancellationToken);
@@ -22,7 +28,7 @@ public class CacheController(CacheService service) : ControllerBase
         return Ok(result.Value);
     }
 
-    [HttpPost("reset")]
+    [HttpPost("{sessionId:guid}/reset")]
     public async Task<ActionResult<CacheMetrics>> Reset(Guid sessionId)
     {
         return Ok(await service.Reset(sessionId));

@@ -11,6 +11,11 @@ public class RaceService(IOptions<RaceOptions> options, IServiceScopeFactory sco
     private readonly RaceOptions settings = options.Value;
     private readonly SemaphoreSlim raceLimit = new(options.Value.MaxConcurrentRaces);
 
+    public RaceSettings GetSettings()
+    {
+        return new RaceSettings(settings.Customers, ComicStore.CopiesForSale);
+    }
+
     public Task<Result<RaceResult>> RunUnsafe(CancellationToken cancellationToken)
     {
         var everyoneRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
